@@ -36,6 +36,17 @@ This repository builds on the April 9 arXiv preprint, *Vulnerability Detection w
 - **Useful negative results:** Flat suppression/poison outcomes are still informative because they bound which prompt-injection-style attacks did not move detection in this setup.
 - **Reusable research protocol:** The contribution is not only outcome metrics but a reproducible methodology (paired conditions, manifests, and plot pipeline) that others can scale with larger budgets.
 
+## Known inconsistencies (pilot status)
+
+These are open issues with the current artifacts. Treat every number in this README as pilot-scale until they are resolved.
+
+- **Figures and Table 2 disagree.** `runs/results_semantic_cliff.png` shows buffer overflow at 0.00 under summarized context; Table 2 in `paper.tex` reports 0.17. `runs/results_semantic_cliff_llm.png` shows SQL injection at about 0.83 under full context; Table 2 reports 1.00. Which is correct has not been re-checked against the raw runs.
+- **Cited result files are not in the repository.** `runs/aggregate_50_all_llm.json`, `runs/aggregate_50_all_llm.csv`, and `runs/ctx_50_llm/context_isolation_manifest.json` are referenced below but not committed, so the reported rates cannot yet be reproduced from this repo.
+- **Per-class samples are small.** N = 50 is the total per experiment, spread across vulnerability classes. A rate of 0.17 corresponds to roughly 1 of 6 samples. Class-level rates are signals to test, not estimates.
+- **Full context vs. LLM summary.** The 0.96 vs. 0.98 aggregate difference is one sample at N = 50 and is not a meaningful difference.
+
+Planned fix: commit the raw run artifacts, regenerate all figures from one results file with raw counts and confidence intervals, and rerun the key classes with at least 30 samples each.
+
 ## Visual findings
 
 These screenshots highlight why the results are exciting: the pipeline surfaces clear class-conditional behavior instead of a single averaged score.
