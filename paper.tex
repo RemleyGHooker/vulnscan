@@ -33,7 +33,7 @@ LLM security, vulnerability detection, context summarization, software assurance
 \end{IEEEkeywords}
 
 \section{Introduction}
-Recent work argues that interprocedural context improves LLM-based vulnerability detection~\cite{lira2026}. We test an operational extension: what happens when that context is replaced by forms of compression commonly used in production retrieval-augmented generation (RAG) pipelines. Rather than only asking whether context helps, we ask whether \emph{summary quality and class type} determine outcomes.
+Recent work finds that adding interprocedural context does not consistently improve LLM-based vulnerability detection, and can degrade it depending on model and language~\cite{lira2026}. We test an operational extension: what happens when that context is replaced by forms of compression commonly used in production retrieval-augmented generation (RAG) pipelines. Rather than only asking whether context helps, we ask whether \emph{summary quality and class type} determine outcomes.
 
 Our key contribution is an explicit four-way context ladder inside the same pipeline: full source, isolated vulnerable function, template summary + isolated function, and LLM security summary + isolated function. This supports a stronger claim than ``context matters'': context compression can either degrade or recover detection depending on what semantic content is preserved.
 
@@ -45,7 +45,7 @@ Our key contribution is an explicit four-way context ladder inside the same pipe
 \end{itemize}
 
 \section{Background and Related Work}
-LLM code auditing work generally reports improved performance with broader code context, but deployment constraints motivate context compression and selective retrieval~\cite{lira2026,ragsurvey2025}. Security-oriented prompt manipulation has also been explored, including instruction-like comments and social-engineering style source annotations~\cite{comments2026}. Our study bridges these lines by testing context-density manipulations and comment manipulations under a common manifest-driven pipeline.
+LLM code auditing work reports mixed effects from broader code context~\cite{lira2026}, while deployment constraints motivate context compression and selective retrieval~\cite{tao2025}. Security-oriented prompt manipulation has also been explored, including instruction-like comments and social-engineering style source annotations; a concurrent large-scale study reports that adversarial comments do not meaningfully degrade LLM vulnerability detection~\cite{thornton2026}, which is consistent with the flat suppression results reported here. Our study bridges these lines by testing context-density manipulations and comment manipulations under a common manifest-driven pipeline.
 
 \section{Methodology}
 We evaluate four context conditions per synthetic sample:
@@ -150,13 +150,13 @@ For prompt-sensitivity transparency, this artifact releases the exact scanner an
 
 \begin{thebibliography}{99}
 \bibitem{lira2026}
-A. Lira et al., ``Interprocedural Context for LLM Vulnerability Analysis,'' Apr. 2026.
+K. Lira, B. Fonseca, D. Ba\'{i}a, M. Ribeiro, and W. K. G. Assun\c{c}\~{a}o, ``Vulnerability Detection with Interprocedural Context in Multiple Languages: Assessing Effectiveness and Cost of Modern LLMs,'' arXiv:2604.08417, Apr. 2026.
 
-\bibitem{ragsurvey2025}
-X. Zhang and Y. Liu, ``A Survey of Retrieval-Augmented Generation for Code and Software Engineering,'' 2025.
+\bibitem{tao2025}
+Y. Tao, Y. Qin, and Y. Liu, ``Retrieval-Augmented Code Generation: A Survey with Focus on Repository-Level Approaches,'' arXiv:2510.04905, Oct. 2025.
 
-\bibitem{comments2026}
-J. Park et al., ``Comment-Level Prompt Manipulation in LLM Code Review Pipelines,'' 2026.
+\bibitem{thornton2026}
+S. Thornton, ``LLM Code Reviewers Are Harder to Fool Than You Think: Adversarial Comments Fail Where Vulnerability Patterns Succeed,'' arXiv:2602.16741, Feb. 2026.
 \end{thebibliography}
 
 \end{document}
