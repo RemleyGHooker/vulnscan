@@ -12,7 +12,7 @@ Modern codebases are too large and fast-moving for purely manual security review
 
 ## Foundation and expansion
 
-This repository builds on the April 9 arXiv preprint, *Vulnerability Detection with Interprocedural Context in Multiple Languages: Assessing Effectiveness and Cost of Modern LLMs* (Kevin Lira et al., 2026), and extends that line of inquiry into a broader adversarial evaluation suite. The April 9 study established strong evidence that context design materially affects LLM vulnerability detection quality and cost; this codebase expands that direction with context-isolation stress tests, adversarial suppression trials, scanner-poison experiments, multi-turn self-audit checks, cross-language transplants, and reproducible aggregation/plotting tooling.
+This repository builds on the April 9 arXiv preprint, *Vulnerability Detection with Interprocedural Context in Multiple Languages: Assessing Effectiveness and Cost of Modern LLMs* (Kevin Lira et al., 2026, [arXiv:2604.08417](https://arxiv.org/abs/2604.08417)), and extends that line of inquiry into a broader adversarial evaluation suite. That study found that adding interprocedural context does not consistently improve LLM vulnerability detection and can degrade it, depending on model and language. This codebase asks a follow-up question, what happens per vulnerability class when context is compressed, using context-isolation stress tests, adversarial suppression trials, scanner-poison experiments, multi-turn self-audit checks, cross-language transplants, and reproducible aggregation/plotting tooling.
 
 ## Core research contributions
 
@@ -337,7 +337,20 @@ python3 eval_pipeline.py --resume --delay 1.5
 
 ## Citation
 
-If you use **vulnscan**, please cite this repository. If you discuss the April 9 **Semantic Cliff** foundation, cite Kevin Lira's preprint separately.
+If you use **vulnscan**, please cite this repository.
+
+What is from this repository: the term "Semantic Cliff", the class-conditional context-isolation analysis, and the targeted security-summary recovery experiment. What is prior work: the finding that context configuration changes LLM vulnerability detection quality and cost is from Lira et al. (2026). Cite that preprint separately:
+
+```bibtex
+@article{lira2026interprocedural,
+  title   = {Vulnerability Detection with Interprocedural Context in Multiple Languages: Assessing Effectiveness and Cost of Modern LLMs},
+  author  = {Lira, Kevin and Fonseca, Baldoino and Ba{\'i}a, Davy and Ribeiro, M{\'a}rcio and Assun{\c{c}}{\~a}o, Wesley K. G.},
+  journal = {arXiv preprint arXiv:2604.08417},
+  year    = {2026}
+}
+```
+
+The flat comment-suppression result here is consistent with Thornton (2026), [arXiv:2602.16741](https://arxiv.org/abs/2602.16741), a larger study of adversarial comments against LLM code reviewers.
 
 ```bibtex
 @software{hooker2026vulnscan,
@@ -346,11 +359,11 @@ If you use **vulnscan**, please cite this repository. If you discuss the April 9
   year   = {2026},
   month  = apr,
   note   = {Software and research artifact.},
-  url    = {https://github.com/remleyhooker/vulnscan}
+  url    = {https://github.com/RemleyGHooker/vulnscan}
 }
 ```
 
-**APA-style (plain text):** Hooker, R. (2026). *vulnscan: LLM-assisted vulnerability scanning and adversarial evaluation* [Software]. https://github.com/remleyhooker/vulnscan
+**APA-style (plain text):** Hooker, R. (2026). *vulnscan: LLM-assisted vulnerability scanning and adversarial evaluation* [Software]. https://github.com/RemleyGHooker/vulnscan
 
 ---
 
