@@ -102,8 +102,6 @@ flowchart LR
   C -->|Add LLM security summary| R[Recovery for fragile classes]
 ```
 
-> Tip: add your paper figure export (for example `assets/semantic-cliff.png`) and embed it here once finalized.
-
 ---
 
 ## Paper (preprint)
@@ -111,7 +109,7 @@ flowchart LR
 **The Semantic Cliff: Class-Dependent Fragility of LLM Vulnerability Detection under Context Summarization**
 
 - **LaTeX source:** [`paper.tex`](paper.tex)
-- **PDF:** add [`paper.pdf`](paper.pdf) at the repo root when you publish a build (GitHub Release, arXiv, OpenReview Archive, etc.); until then run `pdflatex paper.tex` locally (requires a TeX distribution).
+- **PDF:** not committed yet. Build it with `pdflatex paper.tex` (requires a TeX distribution).
 
 ---
 
