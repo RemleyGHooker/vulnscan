@@ -33,6 +33,8 @@ for CLS in buffer_overflow memory_leak sql_injection; do
 done
 ```
 
+The script prints a warning when `--samples` is under 50. That threshold was written for runs that mix all classes; 30 samples of a single class is the unit here, and going to 50 per class is better if the budget allows.
+
 Check the generated files before paying for scans:
 
 ```bash
