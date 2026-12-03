@@ -1,0 +1,70 @@
+# Rerun protocol for the context-isolation result
+
+The pilot ran 50 samples spread across nine vulnerability classes, which leaves about six per class. This protocol reruns the three classes the Semantic Cliff claim rests on with enough samples to say something, and records what a reader needs to check the numbers.
+
+Nothing here has been run yet. It is a plan.
+
+## Question
+
+When the scanner sees only an isolated window or a summary instead of the full file, does detection fall more for bugs that depend on state across lines (buffer overflow, memory leak) than for bugs with a local signature (SQL injection)?
+
+## Design
+
+| Choice | Value | Why |
+|---|---|---|
+| Classes | `buffer_overflow`, `memory_leak`, `sql_injection` | Two state-dependent, one local-signature |
+| Samples per class | 30 or more | Below that, a 95% interval on a rate is too wide to compare classes |
+| Models | The pilot model, plus one from a different provider | One model is an anecdote |
+| Seeds | 42 for the main run, 43 for a repeat of one class | Shows run-to-run variation |
+| Conditions | Full file, isolated window, template summary, LLM summary | Same as the pilot |
+
+## Commands
+
+One run per class and model. Each run writes its own manifest.
+
+```bash
+for CLS in buffer_overflow memory_leak sql_injection; do
+  python3 context_isolation.py \
+    --samples 30 \
+    --vulnerability-class "$CLS" \
+    --model "$MODEL" \
+    --seed 42 \
+    --outdir "runs/rerun_${MODEL}_${CLS}"
+done
+```
+
+Check the generated files before paying for scans:
+
+```bash
+python3 context_isolation.py --samples 30 --vulnerability-class buffer_overflow --dry-run --outdir /tmp/ctx_check
+```
+
+Aggregate every manifest into one results file:
+
+```bash
+python3 aggregate_research_results.py \
+  --manifests runs/rerun_*/context_isolation_manifest.json \
+  --out runs/rerun_aggregate.json \
+  --export-csv runs/rerun_aggregate.csv
+```
+
+## What to commit
+
+- Every `context_isolation_manifest.json`, unedited.
+- `runs/rerun_aggregate.json` and `runs/rerun_aggregate.csv`.
+- Figures regenerated from those manifests and nothing else.
+- A line in the README with the exact model IDs and the dates of the runs.
+
+## What to report
+
+- Raw counts next to every rate, for example 4/30, with a 95% Wilson interval.
+- The paired comparison the aggregator already computes (McNemar) for full versus isolated and for LLM summary versus isolated, per class.
+- Samples that errored or were excluded, with counts.
+- A result that fails to replicate is a result. Report it the same way.
+
+## Known limits of this protocol
+
+- **Same model writes and scans.** `context_isolation.py` takes one `--model`, used for both generating the vulnerable code and scanning it. A scanner may find its own model's bugs easier or harder. Separating the two needs a code change (a `--generator-model` option), which is not in the repository yet.
+- **Synthetic code.** The samples are generated, not taken from real projects. A follow-up on real CVE fixes (see `cvebench.py`) would address this.
+- **One language.** Python only unless `--language` is varied.
+- **Three classes.** The other six classes stay at pilot scale and should be described that way.
