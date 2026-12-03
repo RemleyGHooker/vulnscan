@@ -10,6 +10,15 @@ venv/
 env/
 .env
 .env.*
-runs/
+# Generated sample code under runs/ stays out of git, but the result files a
+# reader needs to check the reported numbers are tracked.
+runs/**
+!runs/**/
+!runs/**/*manifest*.json
+!runs/aggregate*.json
+!runs/aggregate*.csv
+!runs/**/aggregate*.json
+!runs/**/aggregate*.csv
+!runs/*.png
 tmp/
 *.log
