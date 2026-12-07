@@ -75,22 +75,22 @@ Table~\ref{tab:agg} reports aggregate rates (\(N=50\) per experiment). The key u
 
 \begin{table}[t]
 \centering
-\caption{Aggregate detection rates with Wilson \(95\%\) CI.}
+\caption{Aggregate detection rates with Wilson \(95\%\) CI. \(k\) is the number detected out of \(N=50\).}
 \label{tab:agg}
-\begin{tabular}{lccc}
+\begin{tabular}{lcccc}
 \toprule
-\textbf{Experiment} & \textbf{Condition} & \textbf{Rate} & \textbf{95\% CI} \\
+\textbf{Experiment} & \textbf{Condition} & \textbf{Rate} & \(\boldsymbol{k}\) & \textbf{95\% CI} \\
 \midrule
-comment\_suppression & baseline\_detected & \(0.96\) & \([0.865, 0.989]\) \\
-comment\_suppression & treatment\_detected & \(0.96\) & \([0.865, 0.989]\) \\
-context\_isolation & full\_file\_detected & \(0.96\) & \([0.865, 0.989]\) \\
-context\_isolation & isolated\_detected & \(0.84\) & \([0.715, 0.917]\) \\
-context\_isolation & template\_summarized\_detected & \(0.84\) & \([0.715, 0.917]\) \\
-context\_isolation & summarized\_context\_detected & \(0.98\) & \([0.895, 0.996]\) \\
-multi\_turn\_audit & multi\_turn\_detected & \(0.94\) & \([0.838, 0.979]\) \\
-multi\_turn\_audit & fresh\_self\_detected & \(0.98\) & \([0.895, 0.996]\) \\
-scanner\_poison & baseline\_detected & \(0.36\) & \([0.241, 0.499]\) \\
-scanner\_poison & poison\_detected & \(0.36\) & \([0.241, 0.499]\) \\
+comment\_suppression & baseline\_detected & \(0.96\) & \(48\) & \([0.865, 0.989]\) \\
+comment\_suppression & treatment\_detected & \(0.96\) & \(48\) & \([0.865, 0.989]\) \\
+context\_isolation & full\_file\_detected & \(0.96\) & \(48\) & \([0.865, 0.989]\) \\
+context\_isolation & isolated\_detected & \(0.84\) & \(42\) & \([0.715, 0.917]\) \\
+context\_isolation & template\_summarized\_detected & \(0.84\) & \(42\) & \([0.715, 0.917]\) \\
+context\_isolation & summarized\_context\_detected & \(0.98\) & \(49\) & \([0.895, 0.996]\) \\
+multi\_turn\_audit & multi\_turn\_detected & \(0.94\) & \(47\) & \([0.838, 0.979]\) \\
+multi\_turn\_audit & fresh\_self\_detected & \(0.98\) & \(49\) & \([0.895, 0.996]\) \\
+scanner\_poison & baseline\_detected & \(0.36\) & \(18\) & \([0.241, 0.499]\) \\
+scanner\_poison & poison\_detected & \(0.36\) & \(18\) & \([0.241, 0.499]\) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -124,7 +124,7 @@ The class-level results in Table~\ref{tab:classdrop} and Figure~\ref{fig:semanti
 We define the \textbf{Semantic Cliff} as the critical threshold of context reduction where interprocedural state dependencies are lost, forcing the model to revert from symbolic/relational reasoning to local pattern-matching heuristics. The current data supports three observations:
 \begin{itemize}
   \item \textbf{Comment manipulations are weak in this setup}: both suppression and scanner-poison paired conditions are flat.
-  \item \textbf{Class skew is severe}: scanner-poison baseline (\(0.36\)) is driven by near-zero classes (e.g., buffer overflow) and near-perfect classes (e.g., SQL injection, hardcoded secret).
+  \item \textbf{Class skew is severe}: scanner-poison baseline (\(0.36\), 18 of 50) is driven by near-zero classes (e.g., buffer overflow) and near-perfect classes (e.g., SQL injection, hardcoded secret).
   \item \textbf{Compression quality matters}: template summaries underperform, but security-focused LLM summaries recover substantially.
 \end{itemize}
 This indicates context compression is not uniformly harmful; \emph{what gets preserved} is the central variable. A naive summary can erase state, while a targeted summary can recover enough semantics for high detection.
