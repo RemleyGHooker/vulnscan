@@ -53,7 +53,8 @@ python3 aggregate_research_results.py \
 ## What to commit
 
 - Every `context_isolation_manifest.json`, unedited.
-- `runs/rerun_aggregate.json` and `runs/rerun_aggregate.csv`.
+<!-- evallint: ignore E101 -->
+- `runs/rerun_aggregate.json` and `runs/rerun_aggregate.csv`. These do not exist yet: the rerun writes them.
 - Figures regenerated from those manifests and nothing else.
 - A line in the README with the exact model IDs and the dates of the runs.
 
