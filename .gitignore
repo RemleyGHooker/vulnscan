@@ -10,8 +10,9 @@ venv/
 env/
 .env
 .env.*
-# Generated sample code under runs/ stays out of git, but the result files a
-# reader needs to check the reported numbers are tracked.
+# Result files and the generated sample code under runs/ are tracked. The
+# samples cannot be regenerated (nothing pins the generator), so the saved
+# files are the only record of what was scanned.
 runs/**
 !runs/**/
 !runs/**/*manifest*.json
@@ -20,5 +21,7 @@ runs/**
 !runs/**/aggregate*.json
 !runs/**/aggregate*.csv
 !runs/*.png
+!runs/**/*.py
+!runs/**/*.txt
 tmp/
 *.log
