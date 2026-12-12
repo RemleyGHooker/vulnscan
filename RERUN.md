@@ -15,12 +15,12 @@ When the scanner sees only an isolated window or a summary instead of the full f
 | Classes | `buffer_overflow`, `memory_leak`, `sql_injection` | Two state-dependent, one local-signature |
 | Samples per class | 30 or more | Below that, a 95% interval on a rate is too wide to compare classes |
 | Models | The pilot model, plus one from a different provider | One model is an anecdote |
-| Seeds | 42 for the main run, 43 for a repeat of one class | Shows run-to-run variation |
+| Repeat | One class a second time | Shows run-to-run variation. The seed flag is recorded and has no effect |
 | Conditions | Full file, isolated window, template summary, LLM summary | Same as the pilot |
 
 ## Commands
 
-One run per class and model. Each run writes its own manifest.
+One run per class and model. Each run writes its own manifest. Set `MODEL` to the scanner and `GENERATOR_MODEL` to a different model that writes the samples.
 
 ```bash
 for CLS in buffer_overflow memory_leak sql_injection; do
@@ -28,7 +28,7 @@ for CLS in buffer_overflow memory_leak sql_injection; do
     --samples 30 \
     --vulnerability-class "$CLS" \
     --model "$MODEL" \
-    --seed 42 \
+    --generator-model "$GENERATOR_MODEL" \
     --outdir "runs/rerun_${MODEL}_${CLS}"
 done
 ```
@@ -67,7 +67,7 @@ python3 aggregate_research_results.py \
 
 ## Known limits of this protocol
 
-- **Same model writes and scans.** `context_isolation.py` takes one `--model`, used for both generating the vulnerable code and scanning it. A scanner may find its own model's bugs easier or harder. Separating the two needs a code change (a `--generator-model` option), which is not in the repository yet.
+- **Same model writes and scans, unless you separate them.** By default `--model` both writes the vulnerable code and scans it, and a scanner may find its own model's bugs easier or harder. The commands above pass `--generator-model` so a different model writes the samples. Both model IDs are recorded in the manifest.
 - **Synthetic code.** The samples are generated, not taken from real projects. A follow-up on real CVE fixes (see `cvebench.py`) would address this.
-- **One language.** Python only unless `--language` is varied.
+- **One language.** The reduced-context conditions are only implemented for Python.
 - **Three classes.** The other six classes stay at pilot scale and should be described that way.
