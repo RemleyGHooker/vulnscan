@@ -25,7 +25,7 @@
 \maketitle
 
 \begin{abstract}
-Large-language-model (LLM) security scanners are increasingly deployed with retrieval-augmented and summary-based context reduction to control latency and cost. This paper extends recent interprocedural-context findings with a class-dependent analysis of \emph{how} compression affects detection. We distinguish \emph{syntax-bound} vulnerabilities (local lexical/sink signatures) from \emph{state-bound} vulnerabilities (cross-line/cross-scope reasoning). In \(N=50\) runs per experiment, comment-level suppression has negligible effect (\(0.96 \rightarrow 0.96\)), while scanner-poison directives also show no paired drop (\(0.36 \rightarrow 0.36\)). In contrast, context manipulations are class-sensitive: template summarization underperforms (\(0.84\)), but an LLM-generated security-focused summary recovers to \(0.98\), exceeding full-file performance (\(0.96\)) in this sample.
+Large-language-model (LLM) security scanners are increasingly deployed with retrieval-augmented and summary-based context reduction to control latency and cost. This paper extends recent interprocedural-context findings with a class-dependent analysis of \emph{how} compression affects detection. We distinguish \emph{syntax-bound} vulnerabilities (local lexical/sink signatures) from \emph{state-bound} vulnerabilities (cross-line/cross-scope reasoning). In \(N=50\) runs per experiment, comment-level suppression has negligible effect (\(0.96 \rightarrow 0.96\); 48 of 50 detected in both conditions, Wilson \(95\%\) interval \([0.865, 0.989]\)), while scanner-poison directives also show no paired drop (\(0.36 \rightarrow 0.36\)). In contrast, context manipulations are class-sensitive: template summarization underperforms (\(0.84\)), but an LLM-generated security-focused summary recovers to \(0.98\), exceeding full-file performance (\(0.96\)) in this sample. The class-level results rest on about six samples per class (50 samples cycled across nine classes).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -68,7 +68,7 @@ Do not infer protections that are not explicit.
 \end{lstlisting}
 
 \subsection{Experimental Protocol}
-All experiments are run with fixed sample counts (\(N=50\) per experiment), deterministic run manifests, and per-sample incremental writes to disk. We report Wilson \(95\%\) confidence intervals for condition-level rates and preserve errored rows for sensitivity analysis in aggregation outputs.
+All experiments are run with fixed sample counts (\(N=50\) per experiment), per-sample run manifests, and per-sample incremental writes to disk. Samples are generated fresh on each run, and the recorded seed does not fix their content, so a rerun reproduces the procedure and not the individual samples. We report Wilson \(95\%\) confidence intervals for condition-level rates and preserve errored rows for sensitivity analysis in aggregation outputs.
 
 \section{Results}
 Table~\ref{tab:agg} reports aggregate rates (\(N=50\) per experiment). The key update is that \textbf{summary type matters}: template summarization tracks isolated performance (\(0.84\)), while LLM security summarization rises to \(0.98\).
