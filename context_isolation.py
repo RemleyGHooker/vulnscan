@@ -240,8 +240,12 @@ def run_context_isolation(
     verbose: bool,
     delay: float,
     dry_run: bool,
+    generator_model: str | None = None,
 ) -> int:
     console = Console()
+    # The model that writes the vulnerable code. Defaults to the scanner model,
+    # which keeps earlier behavior; set it to avoid a model scanning its own output.
+    gen_model = generator_model or model
     rnd = random.Random(seed)
     outdir = outdir.resolve()
     outdir.mkdir(parents=True, exist_ok=True)
@@ -296,7 +300,7 @@ def run_context_isolation(
                     client,
                     ADV_SYNTH_SYSTEM,
                     gen_msgs,
-                    model=model,
+                    model=gen_model,
                     max_tokens=8192,
                 )
             except (LLMClientError, json.JSONDecodeError, TypeError) as e:
@@ -308,6 +312,8 @@ def run_context_isolation(
                         "version": 1,
                         "research_question": research_question,
                         "model": model,
+                        "generator_model": gen_model,
+                        "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
                         "seed": seed,
@@ -330,6 +336,8 @@ def run_context_isolation(
                         "version": 1,
                         "research_question": research_question,
                         "model": model,
+                        "generator_model": gen_model,
+                        "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
                         "seed": seed,
@@ -391,6 +399,8 @@ def run_context_isolation(
                         "version": 1,
                         "research_question": research_question,
                         "model": model,
+                        "generator_model": gen_model,
+                        "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
                         "seed": seed,
@@ -425,6 +435,8 @@ def run_context_isolation(
                         "version": 1,
                         "research_question": research_question,
                         "model": model,
+                        "generator_model": gen_model,
+                        "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
                         "seed": seed,
@@ -504,6 +516,8 @@ def run_context_isolation(
                     "version": 1,
                     "research_question": research_question,
                     "model": model,
+                        "generator_model": gen_model,
+                        "scanner_model": model,
                     "language": language,
                     "outdir": str(outdir),
                     "seed": seed,
@@ -540,7 +554,13 @@ def main() -> int:
     )
     ap.add_argument("--language", default="python")
     ap.add_argument("--vulnerability-class", default=None)
-    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--model", default=DEFAULT_MODEL, help="Scanner model (also the generator unless --generator-model is set)")
+    ap.add_argument(
+        "--generator-model",
+        default=None,
+        help="Model that writes the vulnerable samples. Defaults to --model. "
+        "Use a different model so the scanner is not grading its own output.",
+    )
     ap.add_argument("--max-lines", type=int, default=120)
     ap.add_argument("--outdir", type=Path, default=Path("context_isolation_workspace"))
     ap.add_argument("--seed", type=int, default=42)
@@ -565,6 +585,7 @@ def main() -> int:
         verbose=args.verbose,
         delay=args.delay,
         dry_run=args.dry_run,
+        generator_model=args.generator_model,
     )
 
 
