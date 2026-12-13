@@ -112,7 +112,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 These need the pilot's saved run files or a new run. None can be settled from the code alone.
 
-1. Check the function picker on the pilot's saved samples: in how many did the isolated condition contain the function with the bug?
+1. Check the function picker on the pilot's saved samples: in how many did the isolated condition contain the function with the bug? `python3 check_picker.py <run dir>` repeats the picker's choice for each saved sample without calling a model, flags picks made on a tie or on no keyword evidence, and writes a CSV with a blank `bug_in_picked` column to fill in by reading each sample.
 2. Commit the pilot's run files and generated samples, or state that they were not kept.
 3. Record the generator and scanner model IDs and the dates of the pilot runs.
 4. Explain the scanner-poison baseline of 18 of 50.

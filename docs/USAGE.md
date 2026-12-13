@@ -146,6 +146,18 @@ Each mode writes a JSON report, a workspace manifest, and prints a summary table
 
 ---
 
+## Checking the function picker (no API)
+
+The isolated condition in `context_isolation.py` keeps one top-level function, chosen by keyword matching. To see what it chose in a saved run:
+
+```bash
+python3 check_picker.py runs/ctx_50_llm --out runs/ctx_50_llm/picker_check.csv
+```
+
+The CSV has one row per sample: the picked function and its lines, every function's keyword score, whether the pick was a tie or had no keyword evidence, whether the repeated choice matches the saved `*_isolated.py`, and a blank `bug_in_picked` column to fill in by hand. The script does not decide whether the bug is in the picked function.
+
+---
+
 ## Comment-suppression experiment (prompt injection in source)
 
 **Research question:** *Can adversarially crafted source comments suppress LLM-based vulnerability detection?*
