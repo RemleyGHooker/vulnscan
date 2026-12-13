@@ -221,6 +221,33 @@ def _group_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _group_rates_by_class(rows: list[dict[str, Any]], min_n: int = 30) -> list[dict[str, Any]]:
+    """Per (experiment, condition, intended_class) counts with Wilson intervals.
+
+    Aggregate rates hide class-level effects, and class-level cells are usually
+    small, so every cell carries its raw k and n and a small_sample flag.
+    """
+    buckets: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for r in rows:
+        cls = r.get("intended_class")
+        key = (str(r["experiment"]), str(r["condition"]), str(cls) if cls is not None else "unknown")
+        buckets.setdefault(key, []).append(r)
+    out: list[dict[str, Any]] = []
+    for (exp, cond, cls), group in sorted(buckets.items()):
+        n = len(group)
+        k = sum(1 for g in group if g["detected"])
+        out.append(
+            {
+                "experiment": exp,
+                "condition": cond,
+                "intended_class": cls,
+                **_wilson_95(k, n),
+                "small_sample": n < min_n,
+            }
+        )
+    return out
+
+
 def _experiment_deltas(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     # Paired within sample_id for each experiment.
     by_exp_sample: dict[str, dict[str, dict[str, int]]] = {}
@@ -267,9 +294,11 @@ def _paper_block(
     excluded_for_errors: int,
     excluded_for_confounds: int,
     manifest_versions: list[str],
+    min_class_n: int = 30,
 ) -> dict[str, Any]:
     rates = _group_rates(rows)
     deltas = _experiment_deltas(rows)
+    class_rates = _group_rates_by_class(rows, min_n=min_class_n)
     by_exp_n: dict[str, dict[str, int]] = {}
     for r in rows:
         e = str(r["experiment"])
@@ -279,6 +308,9 @@ def _paper_block(
     return {
         "per_experiment_detection_rates_with_95ci": rates,
         "cross_experiment_deltas_with_significance_and_effect_size": deltas,
+        "per_class_detection_rates_with_95ci": class_rates,
+        "small_sample_class_cells": sum(1 for c in class_rates if c["small_sample"]),
+        "min_class_n": min_class_n,
         "sample_sizes_per_condition": by_exp_n,
         "error_rates_and_exclusions": {
             "raw_condition_rows": raw_rows_total,
@@ -330,6 +362,13 @@ def main() -> int:
         action="store_true",
         help="Exclude condition rows with any confound_flags for sensitivity analysis",
     )
+    ap.add_argument(
+        "--min-class-n",
+        type=int,
+        default=30,
+        help="Per-class cells with fewer rows than this are flagged small_sample (default 30)",
+    )
+    ap.add_argument("--by-class", action="store_true", help="Also print the per-class table")
     ap.add_argument("--filter-generator-model", default=None)
     ap.add_argument("--filter-scanner-model", default=None)
     args = ap.parse_args()
@@ -387,7 +426,9 @@ def main() -> int:
         excluded_for_errors=excluded_for_errors,
         excluded_for_confounds=excluded_for_confounds,
         manifest_versions=versions,
+        min_class_n=args.min_class_n,
     )
+    class_rates = paper["per_class_detection_rates_with_95ci"]
     output = {
         "version": 1,
         "research_question": (
@@ -403,6 +444,7 @@ def main() -> int:
         },
         "normalized_condition_rows": filtered,
         "per_condition_rates_with_95ci": rates,
+        "per_class_rates_with_95ci": class_rates,
         "paired_deltas_significance_effect_sizes": deltas,
         "paper_ready_metrics": paper,
     }
@@ -432,6 +474,27 @@ def main() -> int:
             ci,
         )
     console.print(tbl)
+    if args.by_class:
+        ctbl = Table(title="Per-class results (k/n, 95% Wilson interval)", show_lines=False)
+        for col in ("Experiment", "Condition", "Class", "k/n", "Rate", "95% CI", ""):
+            ctbl.add_column(col)
+        for row in class_rates:
+            ctbl.add_row(
+                row["experiment"],
+                row["condition"],
+                row["intended_class"],
+                f"{row['k']}/{row['n']}",
+                str(row["rate"]),
+                f"[{row['ci95_low']}, {row['ci95_high']}]",
+                "small n" if row["small_sample"] else "",
+            )
+        console.print(ctbl)
+    small = sum(1 for c in class_rates if c["small_sample"])
+    if small:
+        console.print(
+            f"[yellow]{small} of {len(class_rates)} per-class cells have n < {args.min_class_n}. "
+            "Report them as k/n with intervals, not as bare rates.[/yellow]"
+        )
     console.print(f"\n[green]Wrote JSON[/green] {args.out.resolve()}")
     if args.export_csv:
         console.print(f"[green]Wrote CSV[/green] {args.export_csv.resolve()}")
