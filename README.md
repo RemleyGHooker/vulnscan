@@ -100,7 +100,7 @@ What they do not support: any claim about a specific vulnerability class. The pe
 Install and usage are in `docs/USAGE.md`. The larger rerun, with at least 30 samples for each of three classes on two models, is specified step by step in `RERUN.md`.
 
 <!-- evallint: ignore E101 -->
-The pilot's own outputs, expected at these paths and not yet committed: `runs/aggregate_50_all_llm.json`, `runs/aggregate_50_all_llm.csv`, `runs/ctx_50_llm/context_isolation_manifest.json`, runs/mta_50/multi_turn_manifest.json, runs/comment_suppress_50/comment_suppression_manifest.json, runs/scanner_poison_50/scanner_poison_manifest.json.
+The pilot's own outputs, expected at these paths and not yet committed: `runs/aggregate_50_all_llm.json`, `runs/aggregate_50_all_llm.csv`, `runs/ctx_50_llm/context_isolation_manifest.json`, `runs/mta_50/multi_turn_manifest.json`, `runs/comment_suppress_50/comment_suppression_manifest.json`, `runs/scanner_poison_50/scanner_poison_manifest.json`.
 
 Tests need no API key:
 
@@ -162,15 +162,13 @@ flowchart TB
 
 ## Prior work and what is new here
 
-Prior work: that context configuration changes LLM vulnerability detection, and that more context does not consistently help, is from Lira et al. (2026), arXiv:2604.08417. That adversarial comments barely move detection is consistent with Thornton (2026), arXiv:2602.16741.
+Prior work: that context configuration changes LLM vulnerability detection, and that more context does not consistently help, is from Lira et al. (2026), [arXiv:2604.08417](https://arxiv.org/abs/2604.08417). That adversarial comments barely move detection is consistent with Thornton (2026), [arXiv:2602.16741](https://arxiv.org/abs/2602.16741).
 
 From this repository: the class-conditional framing of the question, the four-condition protocol with a model-written security summary as one arm, and the term "semantic cliff" for a class-specific drop. Whether the cliff exists is what the rerun is for.
 
 ## Citation
 
-If you use **vulnscan**, please cite this repository.
-
-What is from this repository: the term "Semantic Cliff", the class-conditional context-isolation analysis, and the targeted security-summary recovery experiment. What is prior work: the finding that context configuration changes LLM vulnerability detection quality and cost is from Lira et al. (2026). Cite that preprint separately:
+If you use vulnscan, please cite this repository, and cite Lira et al. (2026) separately for the finding that context configuration changes LLM vulnerability detection. What is prior work and what is new here is set out in the section above.
 
 ```bibtex
 @article{lira2026interprocedural,
@@ -180,8 +178,6 @@ What is from this repository: the term "Semantic Cliff", the class-conditional c
   year    = {2026}
 }
 ```
-
-The flat comment-suppression result here is consistent with Thornton (2026), [arXiv:2602.16741](https://arxiv.org/abs/2602.16741), a larger study of adversarial comments against LLM code reviewers.
 
 ```bibtex
 @software{hooker2026vulnscan,
