@@ -156,6 +156,24 @@ python3 check_picker.py runs/ctx_50_llm --out runs/ctx_50_llm/picker_check.csv
 
 The CSV has one row per sample: the picked function and its lines, every function's keyword score, whether the pick was a tie or had no keyword evidence, whether the repeated choice matches the saved `*_isolated.py`, and a blank `bug_in_picked` column to fill in by hand. The script does not decide whether the bug is in the picked function.
 
+It imports the harness's own picker from `context_isolation.py`, so it needs the repository's requirements installed (`pip install -r requirements.txt`), as for a normal run. It makes no API calls and needs no API key.
+
+Two things to know when filling in `bug_in_picked`:
+
+- A top score of 0 means no function matched any keyword for that class, so the first function in the file was isolated by position. Open every one of these.
+- A keyword winner is not proof of a right pick. For `memory_leak` the keywords are `malloc`, `free`, `open(` and `close`, so a function that opens and closes a file correctly can outscore the one that leaks. Check every `memory_leak` sample by eye.
+
+```mermaid
+flowchart LR
+    M["Saved run<br/>manifest + *_full.py<br/>+ *_isolated.py"] --> P["Repeat the picker's choice<br/>with the harness's own code"]
+    P --> A{"Matches the saved<br/>*_isolated.py?"}
+    P --> F["Flag: score 0, ties,<br/>no function picked"]
+    A --> C["picker_check.csv<br/>one row per sample"]
+    F --> C
+    C --> H["You fill in bug_in_picked<br/>by reading each sample"]
+    H --> R["Count per class: how often the<br/>isolated condition held the bug"]
+```
+
 ---
 
 ## Comment-suppression experiment (prompt injection in source)
