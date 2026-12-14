@@ -120,7 +120,7 @@ These need the pilot's saved run files or a new run. None can be settled from th
 
 ## What changed in December 2026
 
-A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, and a thirteenth the same day added `check_picker.py` for the first open item. None of them changes a number from the pilot. They change what is claimed, what is shown beside each number, and what a rerun can check.
+A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 new runs began asking the generator to name the function the isolated condition should keep. None of them changes a number from the pilot. They change what is claimed, what is shown beside each number, and what a rerun can check.
 
 ```mermaid
 flowchart TB
@@ -139,6 +139,7 @@ flowchart TB
         C2["RERUN.md: step-by-step larger rerun"]
         C3["--generator-model separates the model<br/>that writes samples from the scanner"]
         C4["check_picker.py lists which function<br/>the isolated condition kept, per sample"]
+        C5["New runs isolate the function the generator<br/>names, and record how it was picked"]
     end
     subgraph D["Upkeep"]
         D1["Unit tests run in CI, no API key"]
@@ -159,8 +160,9 @@ flowchart TB
 | Run files | Ignored by git, so results could not be committed | `runs/` result files and generated samples are tracked |
 | Rerun | No written protocol | `RERUN.md`, with sample sizes, two models and a separate generator |
 | Seed | Described as making runs deterministic | Stated plainly: recorded, with no effect on generation |
-| Isolated condition | No way to see which function the harness kept | `check_picker.py` repeats the choice per sample and writes a CSV to check by hand |
-| Tests | Run by hand | 36 unit tests run in CI on every push |
+| Isolated condition | No way to see which function the harness kept | `check_picker.py` repeats the pilot's choice per sample and writes a CSV to check by hand |
+| Function picking | Keyword matching only, whose bug-class keywords are written for C | New runs isolate the function the generator names when it matches exactly one function, fall back to keywords otherwise, and record `pick_method` and `picked_function` in the manifest. A generator that names the wrong real function is not caught |
+| Tests | Run by hand | 45 unit tests run in CI on every push |
 
 ## Prior work and what is new here
 
