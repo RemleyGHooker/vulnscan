@@ -41,7 +41,7 @@ Each sample is a short program with one planted vulnerability of a known class. 
 | Condition | What the scanner sees |
 |---|---|
 | Full file | The whole program. |
-| Isolated | Only one function: the one the harness picks as vulnerable, by keyword matching. Whether the picker chose the function that holds the bug has not been checked for the pilot (see Open items). |
+| Isolated | Only one function: the one the harness picks as vulnerable. In the pilot this was chosen by keyword matching, and whether it held the bug has not been checked (see Open items). New runs ask the generator to name the function and use that name when it matches, falling back to keywords otherwise; the manifest records which method chose each sample (`pick_method`, `picked_function`). |
 | Template summary | That function, plus a one-line comment that names the other functions and calls them benign. |
 | LLM summary | That function, plus a model-written summary of the whole file, under 100 words, focused on memory, validation and data flow. |
 

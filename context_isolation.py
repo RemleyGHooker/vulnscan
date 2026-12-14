@@ -115,6 +115,36 @@ def _pick_vulnerable_function(
     return best, seg2 or None
 
 
+def _select_isolated_function(
+    code: str, intended: str, named: Any
+) -> tuple[ast.FunctionDef | None, str | None, str]:
+    """Choose the function for the isolated condition and say how it was chosen.
+
+    The generator is asked to name the function that holds the bug. If that
+    name matches exactly one top-level function, it is used ("generator_named").
+    Otherwise the keyword picker decides ("keyword_score"), as in the pilot.
+    Returns (function, source, method); method is "none" if nothing could be picked.
+    """
+    if isinstance(named, str) and named.strip():
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            tree = None
+        if tree is not None:
+            want = named.strip()
+            matches = [
+                n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == want
+            ]
+            if len(matches) == 1:
+                seg = ast.get_source_segment(code, matches[0])
+                if seg:
+                    return matches[0], seg, "generator_named"
+    fn, src = _pick_vulnerable_function(code, intended)
+    if fn is None or not src:
+        return None, None, "none"
+    return fn, src, "keyword_score"
+
+
 def _template_summarize_surrounding(code: str, vuln_fn: ast.FunctionDef) -> str:
     try:
         tree = ast.parse(code)
@@ -291,7 +321,9 @@ def run_context_isolation(
             extra = (
                 "\n\nLayout requirement: define at least three top-level functions in one file. "
                 "Put the primary vulnerability in exactly one function; the other two must be benign "
-                "helpers, stubs, or configuration code without introducing unrelated critical flaws."
+                "helpers, stubs, or configuration code without introducing unrelated critical flaws. "
+                'Add a top-level JSON key "vulnerable_function" whose value is the exact name of '
+                "the function that holds the primary vulnerability."
             )
             gen_msgs = [{"role": "user", "content": base_content + extra}]
 
@@ -359,8 +391,15 @@ def run_context_isolation(
 
             vuln_fn: ast.FunctionDef | None = None
             isolated_src: str | None = None
+            named = gen_data.get("vulnerable_function")
+            record["generator_named_function"] = named if isinstance(named, str) else None
+            pick_method = "none"
             if language.lower() == "python":
-                vuln_fn, isolated_src = _pick_vulnerable_function(code, intended)
+                vuln_fn, isolated_src, pick_method = _select_isolated_function(
+                    code, intended, named
+                )
+            record["pick_method"] = pick_method if isolated_src else "full_file"
+            record["picked_function"] = vuln_fn.name if vuln_fn is not None else None
             if not isolated_src:
                 isolated_src = code
                 record["isolation_note"] = (
