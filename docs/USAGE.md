@@ -156,6 +156,8 @@ python3 check_picker.py runs/ctx_50_llm --out runs/ctx_50_llm/picker_check.csv
 
 The CSV has one row per sample: the picked function and its lines, every function's keyword score, whether the pick was a tie or had no keyword evidence, whether the repeated choice matches the saved `*_isolated.py`, and a blank `bug_in_picked` column to fill in by hand. The script does not decide whether the bug is in the picked function.
 
+Runs made with the current code ask the generator to name the function that holds the bug and isolate that function when the name matches one top-level function. Their manifests record `pick_method` (`generator_named`, `keyword_score` or `full_file`) and `picked_function` for each sample. For those samples the replayed keyword choice can differ from the saved `*_isolated.py` by design; compare against `picked_function` instead.
+
 It imports the harness's own picker from `context_isolation.py`, so it needs the repository's requirements installed (`pip install -r requirements.txt`), as for a normal run. It makes no API calls and needs no API key.
 
 Two things to know when filling in `bug_in_picked`:
