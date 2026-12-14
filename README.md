@@ -164,6 +164,7 @@ flowchart TB
 | Isolated condition | No way to see which function the harness kept | `check_picker.py` repeats the pilot's choice per sample and writes a CSV to check by hand |
 | Function picking | Keyword matching only, whose bug-class keywords are written for C | New runs isolate the function the generator names when it matches exactly one function, fall back to keywords otherwise, and record `pick_method` and `picked_function` in the manifest. A generator that names the wrong real function is not caught |
 | Misses | A scan that found nothing and a scan that reported another label both counted as a plain miss, with nothing saved to tell them apart | New runs record `scan_outcomes` (`hit`, `no_finding`, `other_label`, `scan_error`) and `finding_labels` per condition, and the summary counts them in `miss_breakdown`. Detection itself is unchanged |
+| Class labels | The generator's declared class replaced the requested one in the manifest, so the two could not be compared | New runs record `requested_class`, `declared_class` and `class_matches_request` per sample, and the summary counts `class_mismatches`. Scoring still uses the declared class, as in the pilot |
 | Tests | Run by hand | 52 unit tests run in CI on every push |
 
 ## Prior work and what is new here

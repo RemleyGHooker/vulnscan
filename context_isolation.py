@@ -233,6 +233,24 @@ def _miss_breakdown(samples: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
     return out
 
 
+def _declared_vs_requested(gen_data: Any, requested: str) -> tuple[str | None, bool | None]:
+    """Return the generator's declared class (normalized) and whether it equals the request.
+
+    Both are None when the generator did not declare a class, since the scored class then
+    falls back to the requested one and nothing can differ.
+    """
+    raw = gen_data.get("vulnerability_class") if isinstance(gen_data, dict) else None
+    if not isinstance(raw, str) or not raw.strip():
+        return None, None
+    declared = _normalize_vuln_type(raw)
+    return declared, declared == _normalize_vuln_type(requested)
+
+
+def _class_mismatches(samples: list[dict[str, Any]]) -> int:
+    """Count samples whose declared class differs from the requested one."""
+    return sum(1 for s in samples if s.get("class_matches_request") is False)
+
+
 def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: int) -> dict[str, Any]:
     ok = [
         s
@@ -252,6 +270,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
             "context_hurts_rate": None,
             "summarized_recovery_rate": None,
             "samples_evaluated": 0,
+            "class_mismatches": _class_mismatches(samples),
             "generation_failures": sum(1 for s in samples if s.get("generation_error")),
             "total_samples_requested": total_samples_requested,
         }
@@ -287,6 +306,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
         "context_hurts_rate": round(hurts, 6),
         "summarized_recovery_rate": round(recov, 6),
         "miss_breakdown": _miss_breakdown(samples),
+        "class_mismatches": _class_mismatches(samples),
         "samples_evaluated": n,
         "generation_failures": sum(1 for s in samples if s.get("generation_error")),
         "total_samples_requested": total_samples_requested,
@@ -356,6 +376,7 @@ def run_context_isolation(
             sid = _sanitize_id(f"ctx_{i}", f"ctx_{i:04d}")
             record: dict[str, Any] = {
                 "sample_id": sid,
+                "requested_class": vclass,
                 "intended_class": vclass,
             }
 
@@ -426,6 +447,11 @@ def run_context_isolation(
 
             intended = _normalize_vuln_type(str(gen_data.get("vulnerability_class", vclass)))
             record["intended_class"] = intended
+            # Scoring uses the class the generator declares, as in the pilot. Keep the
+            # requested class beside it so a run can count where the two differ.
+            declared, matches = _declared_vs_requested(gen_data, vclass)
+            record["declared_class"] = declared
+            record["class_matches_request"] = matches
 
             full_path = outdir / f"{sid}_full{ext}"
             iso_path = outdir / f"{sid}_isolated{ext}"

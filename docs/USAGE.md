@@ -160,6 +160,8 @@ Runs made with the current code ask the generator to name the function that hold
 
 Each sample in a new context-isolation manifest also records `scan_outcomes`: for each of the four conditions, `hit`, `no_finding` (the scanner reported nothing), `other_label` (it reported something under a different class label) or `scan_error`. `finding_labels` lists the normalized label of every finding per condition, and the run summary's `miss_breakdown` counts the four outcomes per condition. This separates a scan that reported nothing from one that reported something under another label. An `other_label` miss may be the planted bug under a neighboring label or an unrelated finding; read that scan's findings to tell which. Pilot manifests do not have these fields.
 
+The generator also declares a class for each sample, and detection is scored against that declared class, as in the pilot. New manifests keep the requested class beside it: `requested_class`, `declared_class` (normalized, or null when the generator declared none) and `class_matches_request`. The summary's `class_mismatches` counts samples where the two differ. A mismatch means the sample was scored against a class the run did not ask for, so per-class results should be read by requested class as well as by declared class. Pilot manifests record only the declared class, as `intended_class`.
+
 It imports the harness's own picker from `context_isolation.py`, so it needs the repository's requirements installed (`pip install -r requirements.txt`), as for a normal run. It makes no API calls and needs no API key.
 
 Two things to know when filling in `bug_in_picked`:
