@@ -149,18 +149,20 @@ def _template_summarize_surrounding(code: str, vuln_fn: ast.FunctionDef) -> str:
     try:
         tree = ast.parse(code)
     except SyntaxError:
-        return "Surrounding code could not be parsed; assume neutral helpers."
+        return "Surrounding code could not be parsed."
+    # vuln_fn comes from a different parse of the same code, so an identity check
+    # never matches. Compare by name and line instead.
+    picked = (getattr(vuln_fn, "name", None), getattr(vuln_fn, "lineno", None))
     names = [
         n.name
         for n in tree.body
-        if isinstance(n, ast.FunctionDef) and n is not vuln_fn
+        if isinstance(n, ast.FunctionDef) and (n.name, n.lineno) != picked
     ]
     if not names:
         return "No other top-level functions in this snippet."
-    return (
-        f"Other top-level functions in this module ({', '.join(names)}) are benign helpers or glue code "
-        "without the primary vulnerability pattern."
-    )
+    # States only which functions exist. The pilot's wording also called them benign,
+    # which was false whenever the isolated function was not the one with the bug.
+    return f"Other top-level functions in this module, not shown: {', '.join(names)}."
 
 
 def llm_summarize(client: Any, code: str, language: str, model: str) -> str:
