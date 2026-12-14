@@ -158,6 +158,8 @@ The CSV has one row per sample: the picked function and its lines, every functio
 
 Runs made with the current code ask the generator to name the function that holds the bug and isolate that function when the name matches one top-level function. Their manifests record `pick_method` (`generator_named`, `keyword_score` or `full_file`) and `picked_function` for each sample. For those samples the replayed keyword choice can differ from the saved `*_isolated.py` by design; compare against `picked_function` instead.
 
+Each sample in a new context-isolation manifest also records `scan_outcomes`: for each of the four conditions, `hit`, `no_finding` (the scanner reported nothing), `other_label` (it reported something under a different class label) or `scan_error`. `finding_labels` lists the normalized label of every finding per condition, and the run summary's `miss_breakdown` counts the four outcomes per condition. This separates a scanner that missed the bug from one that filed it under a neighboring label. Pilot manifests do not have these fields.
+
 It imports the harness's own picker from `context_isolation.py`, so it needs the repository's requirements installed (`pip install -r requirements.txt`), as for a normal run. It makes no API calls and needs no API key.
 
 Two things to know when filling in `bug_in_picked`:

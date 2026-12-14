@@ -63,7 +63,7 @@ Read these before the results.
 - The same model family wrote the samples and scanned them. A scanner may find its own style of bug easier or harder. The `--generator-model` option separates the two, and the rerun commands in `RERUN.md` use it. The pilot did not.
 - Synthetic code only. No sample comes from a real CVE.
 - Python only. The reduced-context conditions are implemented for Python, and every class was generated as Python, including buffer overflow and memory leak.
-- Detection is label matching. A finding counts only if its class label equals the planted class (see Method). A correct finding under another label is a miss.
+- Detection is label matching. A finding counts only if its class label equals the planted class (see Method). A correct finding under another label is a miss. The pilot's manifests cannot tell those misses apart from scans that found nothing; new runs record which it was (`scan_outcomes`, `finding_labels`, and `miss_breakdown` in the summary).
 - Runs are not repeatable sample for sample. The seed option is recorded and has no effect, and no sampling temperature is set. A rerun repeats the procedure on freshly generated samples.
 - The isolated condition depends on a keyword heuristic that guesses which function holds the bug. Its accuracy in the pilot has not been checked. If it often picks the wrong function, the isolated condition would miss bugs for a reason that has nothing to do with the scanner.
 - One scanner model. Nothing here says how other models behave.

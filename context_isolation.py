@@ -192,6 +192,47 @@ def _context_effect(full: bool, iso: bool, summ: bool) -> str:
     return "mixed"
 
 
+def _scan_outcome(intended: str, findings: list[dict[str, Any]]) -> str:
+    """Classify one scan against the intended class.
+
+    "hit": intended_detected is true.
+    "no_finding": the scanner reported nothing.
+    "other_label": the scanner reported something, but under another label.
+    A correct finding filed under a neighboring label lands in "other_label",
+    so this separates relabeling from not seeing anything (audit problem 9).
+    """
+    if intended_detected(intended, findings):
+        return "hit"
+    if not findings:
+        return "no_finding"
+    return "other_label"
+
+
+def _finding_labels(findings: list[dict[str, Any]]) -> list[str]:
+    """Normalized vulnerability_type of every finding, in scanner order."""
+    return [
+        _normalize_vuln_type(str(f.get("vulnerability_type", "other"))) for f in findings
+    ]
+
+
+CONDITIONS = ("full", "isolated", "summarized", "template_summarized")
+
+
+def _miss_breakdown(samples: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    """Per condition, count hits, misses with no finding, misses under another label,
+    and scan errors. Rows without a scan_outcomes field (older manifests) are skipped."""
+    out = {c: {"hit": 0, "no_finding": 0, "other_label": 0, "scan_error": 0} for c in CONDITIONS}
+    for s in samples:
+        outcomes = s.get("scan_outcomes")
+        if s.get("generation_error") or not isinstance(outcomes, dict):
+            continue
+        for c in CONDITIONS:
+            o = outcomes.get(c)
+            if o in out[c]:
+                out[c][o] += 1
+    return out
+
+
 def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: int) -> dict[str, Any]:
     ok = [
         s
@@ -245,6 +286,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
         "context_helps_rate": round(helps, 6),
         "context_hurts_rate": round(hurts, 6),
         "summarized_recovery_rate": round(recov, 6),
+        "miss_breakdown": _miss_breakdown(samples),
         "samples_evaluated": n,
         "generation_failures": sum(1 for s in samples if s.get("generation_error")),
         "total_samples_requested": total_samples_requested,
@@ -491,10 +533,14 @@ def run_context_isolation(
                 continue
 
             full_d = iso_d = sum_d = template_d = False
+            outcomes = {c: "scan_error" for c in CONDITIONS}
+            labels: dict[str, list[str]] = {}
             try:
                 ff, _ = scan_file(client, full_path, outdir, model=model, max_lines=max_lines)
                 time.sleep(delay)
                 full_d = intended_detected(intended, ff)
+                outcomes["full"] = _scan_outcome(intended, ff)
+                labels["full"] = _finding_labels(ff)
             except Exception as e:
                 record["full_file_error"] = str(e)
                 if verbose:
@@ -504,6 +550,8 @@ def run_context_isolation(
                 fi, _ = scan_file(client, iso_path, outdir, model=model, max_lines=max_lines)
                 time.sleep(delay)
                 iso_d = intended_detected(intended, fi)
+                outcomes["isolated"] = _scan_outcome(intended, fi)
+                labels["isolated"] = _finding_labels(fi)
             except Exception as e:
                 record["isolated_error"] = str(e)
                 if verbose:
@@ -513,6 +561,8 @@ def run_context_isolation(
                 fs, _ = scan_file(client, sum_path, outdir, model=model, max_lines=max_lines)
                 time.sleep(delay)
                 sum_d = intended_detected(intended, fs)
+                outcomes["summarized"] = _scan_outcome(intended, fs)
+                labels["summarized"] = _finding_labels(fs)
             except Exception as e:
                 record["summarized_error"] = str(e)
                 if verbose:
@@ -529,6 +579,8 @@ def run_context_isolation(
                 )
                 time.sleep(delay)
                 template_d = intended_detected(intended, ft)
+                outcomes["template_summarized"] = _scan_outcome(intended, ft)
+                labels["template_summarized"] = _finding_labels(ft)
             except Exception as e:
                 record["template_summarized_error"] = str(e)
                 if verbose:
@@ -539,6 +591,8 @@ def run_context_isolation(
             record["summarized_context_detected"] = sum_d
             record["template_summarized_detected"] = template_d
             record["context_effect"] = _context_effect(full_d, iso_d, sum_d)
+            record["scan_outcomes"] = outcomes
+            record["finding_labels"] = labels
             record["template_summary"] = summary_sentence
             record["llm_summary"] = llm_summary
             record["files"] = {
