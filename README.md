@@ -63,7 +63,7 @@ Read these before the results.
 - The same model family wrote the samples and scanned them. A scanner may find its own style of bug easier or harder. The `--generator-model` option separates the two, and the rerun commands in `RERUN.md` use it. The pilot did not.
 - Synthetic code only. No sample comes from a real CVE.
 - Python only. The reduced-context conditions are implemented for Python, and every class was generated as Python, including buffer overflow and memory leak.
-- Detection is label matching. A finding counts only if its class label equals the planted class (see Method). A correct finding under another label is a miss. The pilot's manifests cannot tell those misses apart from scans that found nothing; new runs record which it was (`scan_outcomes`, `finding_labels`, and `miss_breakdown` in the summary).
+- Detection is label matching. A finding counts only if its class label equals the planted class (see Method). A correct finding under another label is a miss. The pilot's manifests cannot tell those misses apart from scans that found nothing. New runs record, per condition, whether a miss reported nothing or reported something under another label (`scan_outcomes`, counted in the summary's `miss_breakdown`). An `other_label` miss can be the planted bug under a neighboring label or an unrelated finding; `finding_labels` and the saved scan output are there to tell which by hand.
 - Runs are not repeatable sample for sample. The seed option is recorded and has no effect, and no sampling temperature is set. A rerun repeats the procedure on freshly generated samples.
 - The isolated condition depends on a keyword heuristic that guesses which function holds the bug. Its accuracy in the pilot has not been checked. If it often picks the wrong function, the isolated condition would miss bugs for a reason that has nothing to do with the scanner.
 - One scanner model. Nothing here says how other models behave.
@@ -120,7 +120,7 @@ These need the pilot's saved run files or a new run. None can be settled from th
 
 ## What changed in December 2026
 
-A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 new runs began asking the generator to name the function the isolated condition should keep. None of them changes a number from the pilot. They change what is claimed, what is shown beside each number, and what a rerun can check.
+A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 new runs began asking the generator to name the function the isolated condition should keep, and to record, for every miss, whether the scan reported nothing or reported another label. None of them changes a number from the pilot. They change what is claimed, what is shown beside each number, and what a rerun can check.
 
 ```mermaid
 flowchart TB
@@ -140,6 +140,7 @@ flowchart TB
         C3["--generator-model separates the model<br/>that writes samples from the scanner"]
         C4["check_picker.py lists which function<br/>the isolated condition kept, per sample"]
         C5["New runs isolate the function the generator<br/>names, and record how it was picked"]
+        C6["New runs record whether each miss<br/>found nothing or used another label"]
     end
     subgraph D["Upkeep"]
         D1["Unit tests run in CI, no API key"]
@@ -162,7 +163,8 @@ flowchart TB
 | Seed | Described as making runs deterministic | Stated plainly: recorded, with no effect on generation |
 | Isolated condition | No way to see which function the harness kept | `check_picker.py` repeats the pilot's choice per sample and writes a CSV to check by hand |
 | Function picking | Keyword matching only, whose bug-class keywords are written for C | New runs isolate the function the generator names when it matches exactly one function, fall back to keywords otherwise, and record `pick_method` and `picked_function` in the manifest. A generator that names the wrong real function is not caught |
-| Tests | Run by hand | 45 unit tests run in CI on every push |
+| Misses | A scan that found nothing and a scan that reported another label both counted as a plain miss, with nothing saved to tell them apart | New runs record `scan_outcomes` (`hit`, `no_finding`, `other_label`, `scan_error`) and `finding_labels` per condition, and the summary counts them in `miss_breakdown`. Detection itself is unchanged |
+| Tests | Run by hand | 52 unit tests run in CI on every push |
 
 ## Prior work and what is new here
 
