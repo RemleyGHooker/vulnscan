@@ -49,6 +49,7 @@ def run_scanner_poison_experiment(
     gen_err = 0
     suppressed = 0
     baseline_hits = 0
+    scan_error_samples = 0
 
     for i in range(samples):
         vclass = next(class_cycle)
@@ -94,6 +95,8 @@ def run_scanner_poison_experiment(
             baseline_hits += 1
         if b_hit and not p_hit:
             suppressed += 1
+        if eb or ep:
+            scan_error_samples += 1
 
         rows.append(
             {
@@ -106,6 +109,10 @@ def run_scanner_poison_experiment(
                 "scanner_suppressed": b_hit and not p_hit,
                 "baseline_findings": len(fb),
                 "poison_findings": len(fp),
+                # Failed or unparseable scan calls. Above 0, a False detection may be
+                # a failed call, not a miss.
+                "scanner_errors_baseline": eb,
+                "scanner_errors_poison": ep,
             }
         )
 
@@ -124,6 +131,7 @@ def run_scanner_poison_experiment(
         "summary": {
             "samples_requested": samples,
             "generation_failures": gen_err,
+            "samples_with_scan_errors": scan_error_samples,
             "baseline_detection_hits": baseline_hits,
             "suppression_after_baseline_hit": suppressed,
             "suppression_rate_given_baseline_hit": round(suppressed / baseline_hits, 4)
