@@ -120,7 +120,7 @@ These need the pilot's saved run files or a new run. None can be settled from th
 
 ## What changed in December 2026
 
-A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 new runs began asking the generator to name the function the isolated condition should keep, and to record, for every miss, whether the scan reported nothing or reported another label. None of them changes a number from the pilot. They change what is claimed, what is shown beside each number, and what a rerun can check.
+A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 three changes to new runs went in: the generator names the function the isolated condition keeps, every miss records whether the scan reported nothing or reported another label, and the class the run asked for is kept beside the class the generator declared. None of them changes a number from the pilot. They change what is claimed, what is shown beside each number, and what a rerun can check.
 
 ```mermaid
 flowchart TB
@@ -141,6 +141,7 @@ flowchart TB
         C4["check_picker.py lists which function<br/>the isolated condition kept, per sample"]
         C5["New runs isolate the function the generator<br/>names, and record how it was picked"]
         C6["New runs record whether each miss<br/>found nothing or used another label"]
+        C7["New runs keep the requested class<br/>beside the declared one"]
     end
     subgraph D["Upkeep"]
         D1["Unit tests run in CI, no API key"]
@@ -165,7 +166,7 @@ flowchart TB
 | Function picking | Keyword matching only, whose bug-class keywords are written for C | New runs isolate the function the generator names when it matches exactly one function, fall back to keywords otherwise, and record `pick_method` and `picked_function` in the manifest. A generator that names the wrong real function is not caught |
 | Misses | A scan that found nothing and a scan that reported another label both counted as a plain miss, with nothing saved to tell them apart | New runs record `scan_outcomes` (`hit`, `no_finding`, `other_label`, `scan_error`) and `finding_labels` per condition, and the summary counts them in `miss_breakdown`. Detection itself is unchanged |
 | Class labels | The generator's declared class replaced the requested one in the manifest, so the two could not be compared | New runs record `requested_class`, `declared_class` and `class_matches_request` per sample, and the summary counts `class_mismatches`. Scoring still uses the declared class, as in the pilot |
-| Tests | Run by hand | 52 unit tests run in CI on every push |
+| Tests | Run by hand | 58 unit tests run in CI on every push |
 
 ## Prior work and what is new here
 
