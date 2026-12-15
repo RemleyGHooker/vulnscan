@@ -168,7 +168,8 @@ flowchart TB
 | Misses | A scan that found nothing and a scan that reported another label both counted as a plain miss, with nothing saved to tell them apart | New runs record `scan_outcomes` (`hit`, `no_finding`, `other_label`, `scan_error`) and `finding_labels` per condition, and the summary counts them in `miss_breakdown`. Detection itself is unchanged |
 | Class labels | The generator's declared class replaced the requested one in the manifest, so the two could not be compared | New runs record `requested_class`, `declared_class` and `class_matches_request` per sample, and the summary counts `class_mismatches`. Scoring still uses the declared class, as in the pilot |
 | Paired comparison | The aggregator matched samples on `sample_id` alone, and every run numbers from `ctx_0`, so pooling several manifests of one experiment kept only the last run's samples in the McNemar test | Samples are matched on manifest and `sample_id` together, and the same comparisons are given per class (`per_class_paired_deltas`, p-values uncorrected for testing three classes). The pilot's documented command (OPEN_RESEARCH_RELEASE.md) passes one manifest per experiment, so its numbers are unaffected |
-| Tests | Run by hand | 62 unit tests run in CI on every push |
+| Failed scans | A scan whose model call failed or returned invalid JSON was saved as a miss, with no error recorded. Whether any pilot scan failed this way cannot be read from its manifest | New runs save it as `scan_error` with no detection value, so it leaves the rates, and count `samples_with_scan_errors` |
+| Tests | Run by hand | 66 unit tests run in CI on every push |
 
 ## Prior work and what is new here
 

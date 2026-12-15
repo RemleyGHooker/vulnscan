@@ -156,6 +156,7 @@ def _flatten_rows(root: dict[str, Any], path: Path) -> tuple[list[dict[str, Any]
             or s.get("full_file_error")
             or s.get("isolated_error")
             or s.get("summarized_error")
+            or s.get("template_summarized_error")
         )
         if row_err:
             err_count += 1
