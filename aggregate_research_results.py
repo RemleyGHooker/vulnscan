@@ -249,11 +249,16 @@ def _group_rates_by_class(rows: list[dict[str, Any]], min_n: int = 30) -> list[d
 
 
 def _experiment_deltas(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    # Paired within sample_id for each experiment.
-    by_exp_sample: dict[str, dict[str, dict[str, int]]] = {}
+    """Paired comparisons within each sample, per experiment.
+
+    A sample is identified by its manifest and its sample_id together. Every run
+    numbers its samples from ctx_0, so sample_id alone collides as soon as two
+    manifests of the same experiment are aggregated.
+    """
+    by_exp_sample: dict[str, dict[tuple[str, str], dict[str, int]]] = {}
     for r in rows:
         exp = str(r["experiment"])
-        sid = str(r["sample_id"])
+        sid = (str(r.get("source_manifest", "")), str(r["sample_id"]))
         by_exp_sample.setdefault(exp, {}).setdefault(sid, {})[str(r["condition"])] = int(r["detected"])
     specs = {
         "multi_turn_audit": [
@@ -287,6 +292,26 @@ def _experiment_deltas(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _experiment_deltas_by_class(
+    rows: list[dict[str, Any]], min_n: int = 30
+) -> list[dict[str, Any]]:
+    """The same paired comparisons, computed separately for each intended class.
+
+    Comparisons with no paired samples are left out. The p-values are exact
+    McNemar values with no correction for testing several classes.
+    """
+    by_class: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        cls = r.get("intended_class")
+        by_class.setdefault(str(cls) if cls is not None else "unknown", []).append(r)
+    out: list[dict[str, Any]] = []
+    for cls, group in sorted(by_class.items()):
+        for d in _experiment_deltas(group):
+            if d["n"]:
+                out.append({"intended_class": cls, **d, "small_sample": d["n"] < min_n})
+    return out
+
+
 def _paper_block(
     rows: list[dict[str, Any]],
     raw_rows_total: int,
@@ -299,6 +324,7 @@ def _paper_block(
     rates = _group_rates(rows)
     deltas = _experiment_deltas(rows)
     class_rates = _group_rates_by_class(rows, min_n=min_class_n)
+    class_deltas = _experiment_deltas_by_class(rows, min_n=min_class_n)
     by_exp_n: dict[str, dict[str, int]] = {}
     for r in rows:
         e = str(r["experiment"])
@@ -309,6 +335,7 @@ def _paper_block(
         "per_experiment_detection_rates_with_95ci": rates,
         "cross_experiment_deltas_with_significance_and_effect_size": deltas,
         "per_class_detection_rates_with_95ci": class_rates,
+        "per_class_paired_deltas": class_deltas,
         "small_sample_class_cells": sum(1 for c in class_rates if c["small_sample"]),
         "min_class_n": min_class_n,
         "sample_sizes_per_condition": by_exp_n,
@@ -429,6 +456,7 @@ def main() -> int:
         min_class_n=args.min_class_n,
     )
     class_rates = paper["per_class_detection_rates_with_95ci"]
+    class_deltas = paper["per_class_paired_deltas"]
     output = {
         "version": 1,
         "research_question": (
@@ -446,6 +474,7 @@ def main() -> int:
         "per_condition_rates_with_95ci": rates,
         "per_class_rates_with_95ci": class_rates,
         "paired_deltas_significance_effect_sizes": deltas,
+        "per_class_paired_deltas": class_deltas,
         "paper_ready_metrics": paper,
     }
 
@@ -489,6 +518,20 @@ def main() -> int:
                 "small n" if row["small_sample"] else "",
             )
         console.print(ctbl)
+        dtbl = Table(title="Per-class paired comparisons (exact McNemar, uncorrected)", show_lines=False)
+        for col in ("Comparison", "Class", "Pairs", "Only first", "Only second", "p", ""):
+            dtbl.add_column(col)
+        for row in class_deltas:
+            dtbl.add_row(
+                row["comparison"],
+                row["intended_class"],
+                str(row["n"]),
+                str(row["discordant_a1_b0"]),
+                str(row["discordant_a0_b1"]),
+                str(row["mcnemar_p_value"]),
+                "small n" if row["small_sample"] else "",
+            )
+        console.print(dtbl)
     small = sum(1 for c in class_rates if c["small_sample"])
     if small:
         console.print(

@@ -41,14 +41,17 @@ Check the generated files before paying for scans:
 python3 context_isolation.py --samples 30 --vulnerability-class buffer_overflow --dry-run --outdir /tmp/ctx_check
 ```
 
-Aggregate every manifest into one results file:
+Aggregate every manifest into one results file, with the per-class tables printed:
 
 ```bash
 python3 aggregate_research_results.py \
   --manifests runs/rerun_*/context_isolation_manifest.json \
+  --by-class \
   --out runs/rerun_aggregate.json \
   --export-csv runs/rerun_aggregate.csv
 ```
+
+That command pools every scanner model it finds. For the per-model numbers, run it again once per model with `--filter-scanner-model "$MODEL"` and a separate `--out` path.
 
 ## What to commit
 
@@ -61,7 +64,7 @@ python3 aggregate_research_results.py \
 ## What to report
 
 - Raw counts next to every rate, for example 4/30, with a 95% Wilson interval.
-- The paired comparison the aggregator already computes (McNemar) for full versus isolated and for LLM summary versus isolated, per class.
+- The paired comparison (exact McNemar) for full versus isolated and for LLM summary versus isolated, per class. The aggregator writes it as `per_class_paired_deltas` and prints it with `--by-class`. The p-values are not corrected for testing three classes, so say how many comparisons were made.
 - Samples that errored or were excluded, with counts.
 - A result that fails to replicate is a result. Report it the same way.
 
