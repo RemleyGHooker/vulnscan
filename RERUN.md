@@ -41,6 +41,8 @@ Check the generated files before paying for scans:
 python3 context_isolation.py --samples 30 --vulnerability-class buffer_overflow --dry-run --outdir /tmp/ctx_check
 ```
 
+The dry run still writes the LLM summaries. If its summary shows `llm_summary_failures` above 0, those samples got the template text instead. When aggregating a real run that has any, pass `--exclude-errors` and report the count.
+
 Aggregate every manifest into one results file, with the per-class tables printed:
 
 ```bash
