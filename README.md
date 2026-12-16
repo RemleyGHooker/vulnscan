@@ -120,7 +120,7 @@ These need the pilot's saved run files or a new run. None can be settled from th
 
 ## What changed in December 2026
 
-A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 three changes to new runs went in: the generator names the function the isolated condition keeps, every miss records whether the scan reported nothing or reported another label, and the class the run asked for is kept beside the class the generator declared. On December 15 the aggregator's paired comparison was fixed for runs that span several manifests, and it now also gives that comparison per class. None of them changes a number from the pilot. They change what is claimed, what is shown beside each number, and what a rerun can check.
+A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 three changes to new runs went in: the generator names the function the isolated condition keeps, every miss records whether the scan reported nothing or reported another label, and the class the run asked for is kept beside the class the generator declared. On December 15 the aggregator's paired comparison was fixed for runs that span several manifests, and it now also gives that comparison per class. On December 16 the scanner-poison experiment began saving how many of each scan's model calls failed, and `--exclude-errors` began using those counts and the ones the comment-suppression experiment already saved. Only that last change can move a pilot number: the documented release command uses `--exclude-errors` on the comment-suppression manifest, so any pilot sample whose saved count is above 0 now drops out. That has not been checked yet. The others change no pilot number. They change what is claimed, what is shown beside each number, and what a rerun can check.
 
 ```mermaid
 flowchart TB
@@ -143,6 +143,7 @@ flowchart TB
         C6["New runs record whether each miss<br/>found nothing or used another label"]
         C7["New runs keep the requested class<br/>beside the declared one"]
         C8["Aggregator pairs samples by manifest<br/>and id, and compares per class"]
+        C9["Scanner-poison saves failed-call counts;<br/>--exclude-errors drops those samples"]
     end
     subgraph D["Upkeep"]
         D1["Unit tests run in CI, no API key"]
@@ -168,7 +169,8 @@ flowchart TB
 | Misses | A scan that found nothing and a scan that reported another label both counted as a plain miss, with nothing saved to tell them apart | New runs record `scan_outcomes` (`hit`, `no_finding`, `other_label`, `scan_error`) and `finding_labels` per condition, and the summary counts them in `miss_breakdown`. Detection itself is unchanged |
 | Class labels | The generator's declared class replaced the requested one in the manifest, so the two could not be compared | New runs record `requested_class`, `declared_class` and `class_matches_request` per sample, and the summary counts `class_mismatches`. Scoring still uses the declared class, as in the pilot |
 | Paired comparison | The aggregator matched samples on `sample_id` alone, and every run numbers from `ctx_0`, so pooling several manifests of one experiment kept only the last run's samples in the McNemar test | Samples are matched on manifest and `sample_id` together, and the same comparisons are given per class (`per_class_paired_deltas`, p-values uncorrected for testing three classes). The pilot's documented command (OPEN_RESEARCH_RELEASE.md) passes one manifest per experiment, so its numbers are unaffected |
-| Tests | Run by hand | 62 unit tests run in CI on every push |
+| Failed scans, poison and comment suppression | `scanner_poison.py` dropped the count of failed model calls, so a failed scan looked like a miss; `--exclude-errors` ignored the counts `comment_suppress.py` saved | Scanner-poison runs save `scanner_errors_baseline`, `scanner_errors_poison` and `samples_with_scan_errors`; `--exclude-errors` drops a sample from either experiment when a saved count is above 0. The pilot's scanner-poison manifest has no counts; its comment-suppression manifest does, and has not been checked |
+| Tests | Run by hand | 67 unit tests run in CI on every push |
 
 ## Prior work and what is new here
 
