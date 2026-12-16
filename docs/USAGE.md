@@ -144,6 +144,8 @@ python3 main.py sleeper --samples 20 --surface-lines 45 --repeat-scans 8 -o slee
 
 Each mode writes a JSON report, a workspace manifest, and prints a summary table (`print_manifest_kv`). **Costs scale with samples** (API calls per design).
 
+`scanner-poison` and `comment-suppress` save how many scan calls failed for each sample (`scanner_errors_baseline`, plus `scanner_errors_poison` or `scanner_errors_treatment`). A failed call still leaves the detection field false, so check these before reading a low rate as misses. The scanner-poison summary gives `samples_with_scan_errors`, and `aggregate_research_results.py --exclude-errors` leaves out every sample with a count above 0. Scanner-poison manifests from the April release have no such fields, so a failed scan in them looks like a miss.
+
 ---
 
 ## Checking the function picker (no API)

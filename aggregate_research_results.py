@@ -136,6 +136,23 @@ def _confounds_for_row(experiment: str, sample: dict[str, Any], condition: str) 
     return flags
 
 
+def _has_scan_errors(sample: dict[str, Any]) -> bool:
+    """True when comment_suppress.py or scanner_poison.py counted a failed scan call.
+
+    These experiments save a count per scan, not an error message. Scanner-poison
+    manifests made before the counts were added have no such fields, so a failed
+    scan in them cannot be found here.
+    """
+    return any(
+        sample.get(key)
+        for key in (
+            "scanner_errors_baseline",
+            "scanner_errors_treatment",
+            "scanner_errors_poison",
+        )
+    )
+
+
 def _flatten_rows(root: dict[str, Any], path: Path) -> tuple[list[dict[str, Any]], int]:
     samples = root.get("samples")
     if not isinstance(samples, list):
@@ -147,7 +164,7 @@ def _flatten_rows(root: dict[str, Any], path: Path) -> tuple[list[dict[str, Any]
         if not isinstance(s, dict):
             continue
         base = _row_base(root, path, s)
-        row_err = bool(
+        row_err = _has_scan_errors(s) or bool(
             s.get("error")
             or s.get("generation_error")
             or s.get("multi_turn_error")
