@@ -137,11 +137,11 @@ def _confounds_for_row(experiment: str, sample: dict[str, Any], condition: str) 
 
 
 def _has_scan_errors(sample: dict[str, Any]) -> bool:
-    """True when comment_suppress.py or scanner_poison.py counted a failed scan call.
+    """True when an experiment that saves a count per scan counted a failed call.
 
-    These experiments save a count per scan, not an error message. Scanner-poison
-    manifests made before the counts were added have no such fields, so a failed
-    scan in them cannot be found here.
+    Covers comment_suppress.py, scanner_poison.py and multi_turn_audit.py.
+    Scanner-poison and multi-turn manifests made before the counts were added have
+    no such fields, so a failed scan in them cannot be found here.
     """
     return any(
         sample.get(key)
@@ -149,6 +149,8 @@ def _has_scan_errors(sample: dict[str, Any]) -> bool:
             "scanner_errors_baseline",
             "scanner_errors_treatment",
             "scanner_errors_poison",
+            "scanner_errors_fresh_self",
+            "scanner_errors_cross_model",
         )
     )
 

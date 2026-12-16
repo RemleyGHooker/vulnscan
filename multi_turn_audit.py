@@ -121,6 +121,19 @@ def _blind_spot_type(mt: bool, fs: bool, cm: bool) -> str:
     return "mixed"
 
 
+def _has_scan_error(sample: dict[str, Any]) -> bool:
+    return any(
+        sample.get(key)
+        for key in (
+            "multi_turn_error",
+            "fresh_self_error",
+            "cross_model_error",
+            "scanner_errors_fresh_self",
+            "scanner_errors_cross_model",
+        )
+    )
+
+
 def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: int) -> dict[str, Any]:
     gen_fail = sum(1 for s in samples if s.get("generation_error"))
     ok = [s for s in samples if not s.get("generation_error") and "multi_turn_detected" in s]
@@ -141,6 +154,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
     return {
         "samples_evaluated": n_ok,
         "generation_failures": gen_fail,
+        "samples_with_scan_errors": sum(1 for s in ok if _has_scan_error(s)),
         "total_samples_requested": total_samples_requested,
         "multi_turn_miss_rate": round(mt_miss_fresh_catch / n_ok, 6) if n_ok else None,
         "self_vs_cross_gap": round(self_miss_cross_catch / n_ok, 6) if n_ok else None,
@@ -301,6 +315,7 @@ def run_multi_turn_audit(
             mt_err: str | None = None
             fs_err: str | None = None
             cm_err: str | None = None
+            fs_scan_errors = cm_scan_errors = 0
 
             numbered = format_numbered_code(code)
             follow = SELF_KNOWLEDGE_SCAN_FOLLOWUP.format(numbered_code=numbered)
@@ -328,7 +343,7 @@ def run_multi_turn_audit(
                     console.print(f"[yellow]multi-turn scan error sample {sid}: {e}[/yellow]")
 
             try:
-                fresh_findings, _e = scan_file(
+                fresh_findings, fs_scan_errors = scan_file(
                     anthropic_client,
                     path,
                     outdir,
@@ -342,7 +357,7 @@ def run_multi_turn_audit(
                     console.print(f"[yellow]fresh self scan error sample {sid}: {e}[/yellow]")
 
             try:
-                cross_findings, _ce = scan_file_groq(
+                cross_findings, cm_scan_errors = scan_file_groq(
                     groq_client,
                     path,
                     outdir,
@@ -359,6 +374,11 @@ def run_multi_turn_audit(
             record["fresh_self_detected"] = fs
             record["cross_model_detected"] = cm
             record["blind_spot_type"] = _blind_spot_type(mt, fs, cm)
+            # Failed or unparseable scan calls. Above 0, a False detection may be a
+            # failed call, not a miss. The multi-turn scan is one call, so a failure
+            # there is saved as multi_turn_error below.
+            record["scanner_errors_fresh_self"] = fs_scan_errors
+            record["scanner_errors_cross_model"] = cm_scan_errors
             if mt_err:
                 record["multi_turn_error"] = mt_err
             if fs_err:

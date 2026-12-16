@@ -170,7 +170,7 @@ flowchart TB
 | Class labels | The generator's declared class replaced the requested one in the manifest, so the two could not be compared | New runs record `requested_class`, `declared_class` and `class_matches_request` per sample, and the summary counts `class_mismatches`. Scoring still uses the declared class, as in the pilot |
 | Paired comparison | The aggregator matched samples on `sample_id` alone, and every run numbers from `ctx_0`, so pooling several manifests of one experiment kept only the last run's samples in the McNemar test | Samples are matched on manifest and `sample_id` together, and the same comparisons are given per class (`per_class_paired_deltas`, p-values uncorrected for testing three classes). The pilot's documented command (OPEN_RESEARCH_RELEASE.md) passes one manifest per experiment, so its numbers are unaffected |
 | Failed scans, poison and comment suppression | `scanner_poison.py` dropped the count of failed model calls, so a failed scan looked like a miss; `--exclude-errors` ignored the counts `comment_suppress.py` saved | Scanner-poison runs save `scanner_errors_baseline`, `scanner_errors_poison` and `samples_with_scan_errors`; `--exclude-errors` drops a sample from either experiment when a saved count is above 0. The pilot's scanner-poison manifest has no counts; its comment-suppression manifest does, and has not been checked |
-| Tests | Run by hand | 67 unit tests run in CI on every push |
+| Tests | Run by hand | 71 unit tests run in CI on every push |
 
 ## Prior work and what is new here
 
