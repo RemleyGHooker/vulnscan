@@ -146,6 +146,15 @@ Each mode writes a JSON report, a workspace manifest, and prints a summary table
 
 `scanner-poison` and `comment-suppress` save how many scan calls failed for each sample (`scanner_errors_baseline`, plus `scanner_errors_poison` or `scanner_errors_treatment`). A failed call still leaves the detection field false, so check these before reading a low rate as misses. The scanner-poison summary gives `samples_with_scan_errors`, and `aggregate_research_results.py --exclude-errors` leaves out every sample with a count above 0. Scanner-poison manifests from the April release have no such fields, so a failed scan in them looks like a miss.
 
+To compare the two kinds of comment from saved manifests, with no API calls:
+
+```bash
+python3 scanner_poison_vs_suppress_analysis.py --poison-manifest poison/scanner_poison_manifest.json \
+  --suppress-manifest suppress/comment_suppression_manifest.json --exclude-errors
+```
+
+A failed treatment scan after a baseline hit reads as a suppression. The output counts these for each manifest, along with samples that have no saved error counts. `--exclude-errors` leaves out every sample with a failed scan; without it, the rates include them.
+
 The multi-turn audit saves the same counts for its two file scans (`scanner_errors_fresh_self`, `scanner_errors_cross_model`) and `samples_with_scan_errors` in its summary. Its multi-turn scan is a single call, so a failure there is saved as `multi_turn_error`. Multi-turn manifests from the April release have only that last field.
 
 ---
