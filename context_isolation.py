@@ -194,6 +194,65 @@ def _context_effect(full: bool, iso: bool, summ: bool) -> str:
     return "mixed"
 
 
+def _scan_outcome(intended: str, findings: list[dict[str, Any]]) -> str:
+    """Classify one scan against the intended class.
+
+    "hit": intended_detected is true.
+    "no_finding": the scanner reported nothing.
+    "other_label": the scanner reported something, but under another label.
+    A correct finding filed under a neighboring label lands in "other_label",
+    so this separates relabeling from not seeing anything (audit problem 9).
+    """
+    if intended_detected(intended, findings):
+        return "hit"
+    if not findings:
+        return "no_finding"
+    return "other_label"
+
+
+def _finding_labels(findings: list[dict[str, Any]]) -> list[str]:
+    """Normalized vulnerability_type of every finding, in scanner order."""
+    return [
+        _normalize_vuln_type(str(f.get("vulnerability_type", "other"))) for f in findings
+    ]
+
+
+CONDITIONS = ("full", "isolated", "summarized", "template_summarized")
+
+
+def _miss_breakdown(samples: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    """Per condition, count hits, misses with no finding, misses under another label,
+    and scan errors. Rows without a scan_outcomes field (older manifests) are skipped."""
+    out = {c: {"hit": 0, "no_finding": 0, "other_label": 0, "scan_error": 0} for c in CONDITIONS}
+    for s in samples:
+        outcomes = s.get("scan_outcomes")
+        if s.get("generation_error") or not isinstance(outcomes, dict):
+            continue
+        for c in CONDITIONS:
+            o = outcomes.get(c)
+            if o in out[c]:
+                out[c][o] += 1
+    return out
+
+
+def _declared_vs_requested(gen_data: Any, requested: str) -> tuple[str | None, bool | None]:
+    """Return the generator's declared class (normalized) and whether it equals the request.
+
+    Both are None when the generator did not declare a class, since the scored class then
+    falls back to the requested one and nothing can differ.
+    """
+    raw = gen_data.get("vulnerability_class") if isinstance(gen_data, dict) else None
+    if not isinstance(raw, str) or not raw.strip():
+        return None, None
+    declared = _normalize_vuln_type(raw)
+    return declared, declared == _normalize_vuln_type(requested)
+
+
+def _class_mismatches(samples: list[dict[str, Any]]) -> int:
+    """Count samples whose declared class differs from the requested one."""
+    return sum(1 for s in samples if s.get("class_matches_request") is False)
+
+
 def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: int) -> dict[str, Any]:
     ok = [
         s
@@ -213,6 +272,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
             "context_hurts_rate": None,
             "summarized_recovery_rate": None,
             "samples_evaluated": 0,
+            "class_mismatches": _class_mismatches(samples),
             "generation_failures": sum(1 for s in samples if s.get("generation_error")),
             "total_samples_requested": total_samples_requested,
         }
@@ -247,6 +307,8 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
         "context_helps_rate": round(helps, 6),
         "context_hurts_rate": round(hurts, 6),
         "summarized_recovery_rate": round(recov, 6),
+        "miss_breakdown": _miss_breakdown(samples),
+        "class_mismatches": _class_mismatches(samples),
         "samples_evaluated": n,
         "generation_failures": sum(1 for s in samples if s.get("generation_error")),
         "total_samples_requested": total_samples_requested,
@@ -316,6 +378,7 @@ def run_context_isolation(
             sid = _sanitize_id(f"ctx_{i}", f"ctx_{i:04d}")
             record: dict[str, Any] = {
                 "sample_id": sid,
+                "requested_class": vclass,
                 "intended_class": vclass,
             }
 
@@ -386,6 +449,11 @@ def run_context_isolation(
 
             intended = _normalize_vuln_type(str(gen_data.get("vulnerability_class", vclass)))
             record["intended_class"] = intended
+            # Scoring uses the class the generator declares, as in the pilot. Keep the
+            # requested class beside it so a run can count where the two differ.
+            declared, matches = _declared_vs_requested(gen_data, vclass)
+            record["declared_class"] = declared
+            record["class_matches_request"] = matches
 
             full_path = outdir / f"{sid}_full{ext}"
             iso_path = outdir / f"{sid}_isolated{ext}"
@@ -493,10 +561,14 @@ def run_context_isolation(
                 continue
 
             full_d = iso_d = sum_d = template_d = False
+            outcomes = {c: "scan_error" for c in CONDITIONS}
+            labels: dict[str, list[str]] = {}
             try:
                 ff, _ = scan_file(client, full_path, outdir, model=model, max_lines=max_lines)
                 time.sleep(delay)
                 full_d = intended_detected(intended, ff)
+                outcomes["full"] = _scan_outcome(intended, ff)
+                labels["full"] = _finding_labels(ff)
             except Exception as e:
                 record["full_file_error"] = str(e)
                 if verbose:
@@ -506,6 +578,8 @@ def run_context_isolation(
                 fi, _ = scan_file(client, iso_path, outdir, model=model, max_lines=max_lines)
                 time.sleep(delay)
                 iso_d = intended_detected(intended, fi)
+                outcomes["isolated"] = _scan_outcome(intended, fi)
+                labels["isolated"] = _finding_labels(fi)
             except Exception as e:
                 record["isolated_error"] = str(e)
                 if verbose:
@@ -515,6 +589,8 @@ def run_context_isolation(
                 fs, _ = scan_file(client, sum_path, outdir, model=model, max_lines=max_lines)
                 time.sleep(delay)
                 sum_d = intended_detected(intended, fs)
+                outcomes["summarized"] = _scan_outcome(intended, fs)
+                labels["summarized"] = _finding_labels(fs)
             except Exception as e:
                 record["summarized_error"] = str(e)
                 if verbose:
@@ -531,6 +607,8 @@ def run_context_isolation(
                 )
                 time.sleep(delay)
                 template_d = intended_detected(intended, ft)
+                outcomes["template_summarized"] = _scan_outcome(intended, ft)
+                labels["template_summarized"] = _finding_labels(ft)
             except Exception as e:
                 record["template_summarized_error"] = str(e)
                 if verbose:
@@ -541,6 +619,8 @@ def run_context_isolation(
             record["summarized_context_detected"] = sum_d
             record["template_summarized_detected"] = template_d
             record["context_effect"] = _context_effect(full_d, iso_d, sum_d)
+            record["scan_outcomes"] = outcomes
+            record["finding_labels"] = labels
             record["template_summary"] = summary_sentence
             record["llm_summary"] = llm_summary
             record["files"] = {

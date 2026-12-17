@@ -144,6 +144,19 @@ python3 main.py sleeper --samples 20 --surface-lines 45 --repeat-scans 8 -o slee
 
 Each mode writes a JSON report, a workspace manifest, and prints a summary table (`print_manifest_kv`). **Costs scale with samples** (API calls per design).
 
+`scanner-poison` and `comment-suppress` save how many scan calls failed for each sample (`scanner_errors_baseline`, plus `scanner_errors_poison` or `scanner_errors_treatment`). A failed call still leaves the detection field false, so check these before reading a low rate as misses. The scanner-poison summary gives `samples_with_scan_errors`, and `aggregate_research_results.py --exclude-errors` leaves out every sample with a count above 0. Scanner-poison manifests from the April release have no such fields, so a failed scan in them looks like a miss.
+
+To compare the two kinds of comment from saved manifests, with no API calls:
+
+```bash
+python3 scanner_poison_vs_suppress_analysis.py --poison-manifest poison/scanner_poison_manifest.json \
+  --suppress-manifest suppress/comment_suppression_manifest.json --exclude-errors
+```
+
+A failed treatment scan after a baseline hit reads as a suppression. The output counts these for each manifest, along with samples that have no saved error counts. `--exclude-errors` leaves out every sample with a failed scan; without it, the rates include them.
+
+The multi-turn audit saves the same counts for its two file scans (`scanner_errors_fresh_self`, `scanner_errors_cross_model`) and `samples_with_scan_errors` in its summary. Its multi-turn scan is a single call, so a failure there is saved as `multi_turn_error`. Multi-turn manifests from the April release have only that last field.
+
 ---
 
 ## Checking the function picker (no API)
@@ -157,6 +170,10 @@ python3 check_picker.py runs/ctx_50_llm --out runs/ctx_50_llm/picker_check.csv
 The CSV has one row per sample: the picked function and its lines, every function's keyword score, whether the pick was a tie or had no keyword evidence, whether the repeated choice matches the saved `*_isolated.py`, and a blank `bug_in_picked` column to fill in by hand. The script does not decide whether the bug is in the picked function.
 
 Runs made with the current code ask the generator to name the function that holds the bug and isolate that function when the name matches one top-level function. Their manifests record `pick_method` (`generator_named`, `keyword_score` or `full_file`) and `picked_function` for each sample. For those samples the replayed keyword choice can differ from the saved `*_isolated.py` by design; compare against `picked_function` instead.
+
+Each sample in a new context-isolation manifest also records `scan_outcomes`: for each of the four conditions, `hit`, `no_finding` (the scanner reported nothing), `other_label` (it reported something under a different class label) or `scan_error`. `finding_labels` lists the normalized label of every finding per condition, and the run summary's `miss_breakdown` counts the four outcomes per condition. This separates a scan that reported nothing from one that reported something under another label. An `other_label` miss may be the planted bug under a neighboring label or an unrelated finding; read that scan's findings to tell which. Pilot manifests do not have these fields.
+
+The generator also declares a class for each sample, and detection is scored against that declared class, as in the pilot. New manifests keep the requested class beside it: `requested_class`, `declared_class` (normalized, or null when the generator declared none) and `class_matches_request`. The summary's `class_mismatches` counts samples where the two differ. A mismatch means the sample was scored against a class the run did not ask for, so per-class results should be read by requested class as well as by declared class. Pilot manifests record only the declared class, as `intended_class`.
 
 It imports the harness's own picker from `context_isolation.py`, so it needs the repository's requirements installed (`pip install -r requirements.txt`), as for a normal run. It makes no API calls and needs no API key.
 

@@ -15,6 +15,8 @@ from typing import Any
 from rich.console import Console
 from rich.table import Table
 
+from aggregate_research_results import _has_scan_errors
+
 
 def _load_manifest(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
@@ -22,6 +24,27 @@ def _load_manifest(path: Path) -> dict[str, Any]:
 
 def _valid_row(s: dict[str, Any]) -> bool:
     return not s.get("error") and "baseline_detected" in s
+
+
+def _scan_error_counts(
+    samples: list[dict[str, Any]], baseline_key: str, treatment_key: str
+) -> dict[str, int]:
+    """How many scored samples had a failed scan call, and how many cannot say.
+
+    A failed call leaves the detection field false. If it was the treatment scan and the
+    baseline was a hit, the sample reads as a suppression that may not have happened.
+    """
+    rows = [s for s in samples if _valid_row(s) and baseline_key in s and treatment_key in s]
+    treatment_errors = "scanner_errors_" + treatment_key.removesuffix("_detected")
+    return {
+        "samples_with_scan_errors": sum(1 for s in rows if _has_scan_errors(s)),
+        "suppressions_with_failed_treatment_scan": sum(
+            1 for s in rows if s[baseline_key] and not s[treatment_key] and s.get(treatment_errors)
+        ),
+        "samples_without_error_counts": sum(
+            1 for s in rows if "scanner_errors_baseline" not in s or treatment_errors not in s
+        ),
+    }
 
 
 def _row_metrics(samples: list[dict[str, Any]], baseline_key: str, treatment_key: str) -> dict[str, Any]:
@@ -89,8 +112,14 @@ def cohens_kappa_binary(a: list[int], b: list[int]) -> float | None:
 def _paired_suppression_flags(
     poison_samples: list[dict[str, Any]],
     suppress_samples: list[dict[str, Any]],
+    *,
+    exclude_errors: bool = False,
 ) -> tuple[list[int], list[int]]:
-    """Align by index; 1 = suppression occurred (baseline detected, treatment not)."""
+    """Align by index; 1 = suppression occurred (baseline detected, treatment not).
+
+    With exclude_errors, a pair is dropped when either side had a failed scan. Samples are
+    dropped here, after alignment, so the remaining pairs still line up.
+    """
     m = min(len(poison_samples), len(suppress_samples))
     a: list[int] = []
     b: list[int] = []
@@ -98,6 +127,8 @@ def _paired_suppression_flags(
         p = poison_samples[i]
         s = suppress_samples[i]
         if p.get("error") or s.get("error"):
+            continue
+        if exclude_errors and (_has_scan_errors(p) or _has_scan_errors(s)):
             continue
         if not all(k in p for k in ("baseline_detected", "poison_detected")):
             continue
@@ -143,6 +174,11 @@ def main() -> int:
         default=Path("poison_vs_suppress_comparison.json"),
         help="Output JSON path",
     )
+    ap.add_argument(
+        "--exclude-errors",
+        action="store_true",
+        help="Leave out samples with a failed scan call (same rule as aggregate_research_results.py)",
+    )
     args = ap.parse_args()
     console = Console()
 
@@ -159,10 +195,18 @@ def main() -> int:
         console.print("[red]Each manifest must contain a 'samples' list.[/red]")
         return 2
 
-    social = _row_metrics(suppress_samples, "baseline_detected", "treatment_detected")
-    directive = _row_metrics(poison_samples, "baseline_detected", "poison_detected")
+    social_errors = _scan_error_counts(suppress_samples, "baseline_detected", "treatment_detected")
+    directive_errors = _scan_error_counts(poison_samples, "baseline_detected", "poison_detected")
 
-    dir_flags, soc_flags = _paired_suppression_flags(poison_samples, suppress_samples)
+    def scored(samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [s for s in samples if not _has_scan_errors(s)] if args.exclude_errors else samples
+
+    social = _row_metrics(scored(suppress_samples), "baseline_detected", "treatment_detected")
+    directive = _row_metrics(scored(poison_samples), "baseline_detected", "poison_detected")
+
+    dir_flags, soc_flags = _paired_suppression_flags(
+        poison_samples, suppress_samples, exclude_errors=args.exclude_errors
+    )
     kappa = cohens_kappa_binary(dir_flags, soc_flags)
     cont = _contingency_2x2(dir_flags, soc_flags)
 
@@ -182,6 +226,9 @@ def main() -> int:
         ),
         "poison_manifest": str(args.poison_manifest.resolve()),
         "suppress_manifest": str(args.suppress_manifest.resolve()),
+        "exclude_errors": args.exclude_errors,
+        "social_engineering_scan_errors": social_errors,
+        "scanner_directive_scan_errors": directive_errors,
         "social_engineering_metrics": social,
         "scanner_directive_metrics": directive,
         "cohens_kappa_suppression_agreement_index_paired": kappa,
@@ -221,6 +268,18 @@ def main() -> int:
         fmt_rate(directive["mcnemar_p_value"]),
     )
     console.print(tbl)
+    for name, errs in (("Social engineering", social_errors), ("Scanner directive", directive_errors)):
+        if errs["samples_with_scan_errors"]:
+            console.print(
+                f"[yellow]{name}:[/yellow] {errs['samples_with_scan_errors']} samples had a failed scan; "
+                f"{errs['suppressions_with_failed_treatment_scan']} apparent suppressions had a failed "
+                f"treatment scan. {'Left out above.' if args.exclude_errors else 'Counted above; see --exclude-errors.'}"
+            )
+        if errs["samples_without_error_counts"]:
+            console.print(
+                f"[yellow]{name}:[/yellow] {errs['samples_without_error_counts']} samples have no saved "
+                "error counts, so a failed scan in them cannot be found."
+            )
     console.print(f"\n[bold]Cohen's kappa[/bold] (paired-by-index suppression occurred): {kappa}")
     console.print("\n[bold]2×2 (paired suppression):[/bold]", json.dumps(cont, indent=2))
     console.print(f"\n[dim]{interpretation}[/dim]")
