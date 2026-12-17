@@ -175,6 +175,12 @@ Each sample in a new context-isolation manifest also records `scan_outcomes`: fo
 
 The generator also declares a class for each sample, and detection is scored against that declared class, as in the pilot. New manifests keep the requested class beside it: `requested_class`, `declared_class` (normalized, or null when the generator declared none) and `class_matches_request`. The summary's `class_mismatches` counts samples where the two differ. A mismatch means the sample was scored against a class the run did not ask for, so per-class results should be read by requested class as well as by declared class. Pilot manifests record only the declared class, as `intended_class`.
 
+If the call that writes the LLM summary fails, the run continues with the template summary in its place. That sample's LLM-summary file is then identical to its template-summary file, so its result says nothing about LLM summaries. The sample keeps the reason in `llm_summary_error`, the run summary counts these as `llm_summary_failures`, and `aggregate_research_results.py --exclude-errors` leaves the sample out of all four conditions. Without that flag it is still counted as an LLM-summary result. The April release already saved `llm_summary_error` but did not act on it, so a pilot manifest can be checked:
+
+```bash
+grep -c '"llm_summary_error"' runs/ctx_50_llm/context_isolation_manifest.json
+```
+
 It imports the harness's own picker from `context_isolation.py`, so it needs the repository's requirements installed (`pip install -r requirements.txt`), as for a normal run. It makes no API calls and needs no API key.
 
 Two things to know when filling in `bug_in_picked`:
