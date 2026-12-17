@@ -227,3 +227,33 @@ python3 main.py cvebench --manifest data/cve_ground_truth.json -o cvebench.json 
 | `--diff` | Resolve git repo root, only files touched in **last commit** |
 | `--no-secrets-files` | Skip `.env` / small `config.yaml`-style candidates |
 | `-v` / `--verbose` | Log each file (or synthetic file) as it is scanned |
+
+## Combining runs (`aggregate_research_results.py`)
+
+Every experiment writes its own manifest. The aggregator reads any number of them, turns each sample into one row per condition, and writes rates with counts and intervals. It makes no API calls. The release command in `OPEN_RESEARCH_RELEASE.md` is one example; `RERUN.md` shows it on pooled reruns.
+
+```mermaid
+flowchart LR
+    M["--manifests<br/>one or more manifest JSON files"] --> R["one row per<br/>sample and condition"]
+    R --> E{"--exclude-errors?"}
+    E -->|yes| E2["drop rows from samples<br/>with any saved error"]
+    E -->|no| C
+    E2 --> C{"--exclude-confounds?"}
+    C -->|yes| C2["drop rows with<br/>confound_flags"]
+    C -->|no| F
+    C2 --> F["--filter-generator-model<br/>--filter-scanner-model"]
+    F --> O["--out JSON<br/>(and --export-csv)"]
+```
+
+| Flag | What it does |
+|------|--------------|
+| `--manifests A.json B.json ...` | Required. Manifests to read; samples are matched across conditions by manifest and `sample_id`, so several runs of one experiment can be pooled. |
+| `--out FILE` | Where to write the JSON (default `aggregate_research_results.json`). |
+| `--export-csv FILE` | Also write one CSV row per sample and condition. |
+| `--exclude-errors` | Leave out every row from a sample with a saved error: any `scanner_errors_*` count above 0, or an `error`, `generation_error`, `multi_turn_error`, `fresh_self_error`, `cross_model_error`, `full_file_error`, `isolated_error` or `summarized_error` field. The JSON reports how many rows this removed. |
+| `--exclude-confounds` | Leave out rows with any `confound_flags`, for a sensitivity check. |
+| `--min-class-n N` | Per-class cells with fewer rows are marked `small_sample` (default 30). |
+| `--by-class` | Also print the per-class table (k/n, rate, 95% Wilson interval). The JSON has per-class paired comparisons either way, under `per_class_paired_deltas`: exact McNemar p-values, not corrected for testing several classes. |
+| `--filter-generator-model ID`, `--filter-scanner-model ID` | Keep only rows from that generator or scanner model. |
+
+A manifest from the April release has none of the `scanner_errors_*` fields for context isolation, scanner poison or the multi-turn audit, so for those runs `--exclude-errors` can only drop samples whose other error fields are set.

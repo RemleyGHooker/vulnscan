@@ -138,6 +138,7 @@ python3 main.py scan /path/to/repo -v -o report.json
 | Run the larger experiment: three classes, 30 or more samples each, two models | [RERUN.md](RERUN.md) |
 | See which function the isolated condition kept, with no API calls | [check_picker.py](check_picker.py) |
 | Get per-class counts, intervals and paired tests | `aggregate_research_results.py --by-class` |
+| See every aggregator option | [docs/USAGE.md, Combining runs](docs/USAGE.md#combining-runs-aggregate_research_resultspy) |
 | Redraw the figures on this page | [docs/img/make_figures.py](docs/img/make_figures.py) |
 
 <details>
