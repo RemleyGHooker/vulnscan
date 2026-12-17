@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/RemleyGHooker/vulnscan/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/RemleyGHooker/vulnscan/actions/workflows/tests.yml)
 ![status: pilot](https://img.shields.io/badge/status-pilot-5B6781)
-![python 3.10+](https://img.shields.io/badge/python-3.10%2B-2F6FB3)
+![python 3.10+](https://img.shields.io/badge/python-3.10_and_up-2F6FB3)
 [![license: MIT](https://img.shields.io/badge/license-MIT-2F6FB3)](LICENSE)
 
 vulnscan is an LLM-assisted vulnerability scanner with a small evaluation suite built around that question. The suite plants one known bug in a short program, shows the scanner more or less of it, and counts what it catches.
@@ -14,7 +14,7 @@ vulnscan is an LLM-assisted vulnerability scanner with a small evaluation suite 
   <img src="docs/img/context_overview-light.png" alt="Four conditions, 50 samples each. Full file: 48 of 50 bugs detected. One function only: 42 of 50. One function plus a template summary: 42 of 50. One function plus an LLM summary: 49 of 50.">
 </picture>
 
-<sub>Top: what the scanner is shown, as a schematic. Bottom: pilot detections, with 95% Wilson intervals on a 0 to 100% track.</sub>
+<sub>Top: what the scanner is shown, as a schematic. Bottom: pilot detections, with 95% Wilson intervals on a 0 to 100 percent track.</sub>
 
 > [!IMPORTANT]
 > **This is a pilot.** The intervals above overlap, and 50 samples spread over nine bug classes leaves about six per class. The harness also guessed which function to show, and whether it guessed right has not been checked. Read the [limitations](#limitations) before the [results](#results).
