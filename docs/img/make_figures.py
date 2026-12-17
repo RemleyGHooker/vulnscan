@@ -1,9 +1,9 @@
-"""Draws the two pictures used in README.md. Needs matplotlib only.
+"""Draws the README figures, each in a light and a dark version. Needs matplotlib only.
 
     python3 docs/img/make_figures.py
 
-The detection chart is drawn from the counts in the paper's Table 1 (k detected out of 50),
-typed in below. It does not read run files. The intervals are 95% Wilson intervals computed here.
+Detection counts are the k-of-50 values in the paper's Table 1, typed in below. Nothing
+here reads run files. The intervals are 95% Wilson intervals computed in this script.
 """
 from math import sqrt
 from pathlib import Path
@@ -14,8 +14,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 
+plt.rcParams["font.family"] = ["Inter", "DejaVu Sans"]
+MONO = "DejaVu Sans Mono"
 OUT = Path(__file__).parent
-INK, MUTED, RULE, BLUE, PAPER = "#0F1B33", "#5B6781", "#D9DFEA", "#2F6FB3", "#FFFFFF"
+THEMES = {
+    "light": dict(bg="#FFFFFF", ink="#0F1B33", muted="#5B6781", faint="#7A859B", rule="#D9DFEA",
+                  accent="#2F6FB3", tint="#EEF4FB", off="#F5F7FA"),
+    "dark": dict(bg="#0D1117", ink="#E6EDF3", muted="#9DA7B3", faint="#7D8794", rule="#30363D",
+                 accent="#5B9BE0", tint="#13233A", off="#12171E"),
+}
 N = 50
 # (experiment, condition, k detected out of 50), from paper.tex Table 1
 ROWS = [
@@ -40,87 +47,91 @@ def wilson(k, n, z=1.96):
     return c - h, c + h
 
 
-def detection_chart():
-    fig, ax = plt.subplots(figsize=(9, 5.2), dpi=160)
-    fig.patch.set_facecolor(PAPER)
-    y, ticks, labels, last = 0.0, [], [], None
+def save(fig, name, theme):
+    path = OUT / f"{name}-{theme}.png"
+    fig.savefig(path, facecolor=fig.get_facecolor(), dpi=200)
+    plt.close(fig)
+    print("wrote", path)
+
+
+def context_overview(theme):
+    """Top: what the scanner is shown (a schematic). Bottom: how many of 50 bugs it caught."""
+    t = THEMES[theme]
+    fig, axes = plt.subplots(1, 4, figsize=(10, 5.3))
+    fig.patch.set_facecolor(t["bg"])
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.97, bottom=0.03, wspace=0.09)
+    funcs = ["load_config()", "parse_request()", "copy_into_buffer()", "send_reply()"]
+    picked = 2
+    titles = ["Full file", "One function", "+ template summary", "+ LLM summary"]
+    notes = [None, None, "one fixed line naming\nthe module's functions", "under 100 words on\nmemory and data flow"]
+    for i, ax in enumerate(axes):
+        k = ROWS[i][2]
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, 20)
+        ax.axis("off")
+        ax.text(0.1, 19.3, titles[i], fontsize=12.5, color=t["ink"], fontweight="bold", va="center")
+        if notes[i]:
+            ax.add_patch(FancyBboxPatch((0.2, 15.7), 9.6, 2.3, boxstyle="round,pad=0,rounding_size=0.35",
+                                        fc=t["tint"], ec=t["accent"], lw=1))
+            ax.text(0.65, 16.85, notes[i], fontsize=9, color=t["ink"], va="center", linespacing=1.35)
+        for j, name in enumerate(funcs):
+            y = 13.4 - j * 1.95
+            on = i == 0 or j == picked
+            ax.add_patch(FancyBboxPatch((0.2, y), 9.6, 1.55, boxstyle="round,pad=0,rounding_size=0.35",
+                                        fc=t["bg"] if on else t["off"], ec=t["ink"] if on else t["rule"],
+                                        lw=1.3 if on else 1, ls="-" if on else (0, (3, 3))))
+            ax.text(0.65, y + 0.75, name if on else "not shown", fontsize=9 if on else 8.5, va="center",
+                    color=t["ink"] if on else t["faint"], family=MONO if on else None)
+        # Result, on a 0 to 100% track shared by all four panels.
+        lo, hi = wilson(k, N)
+        ax.text(0.1, 4.55, f"{k}", fontsize=25, color=t["ink"], fontweight="bold", va="center")
+        ax.text(2.55, 4.2, f"of {N} detected", fontsize=10.5, color=t["muted"], va="center")
+        def x(v):
+            return 0.2 + 9.6 * v
+        ax.plot([x(0), x(1)], [2.3, 2.3], color=t["rule"], lw=2, solid_capstyle="round")
+        ax.plot([x(lo), x(hi)], [2.3, 2.3], color=t["accent"], lw=3.5, solid_capstyle="round")
+        ax.plot([x(k / N)], [2.3], "o", color=t["accent"], ms=8, mec=t["bg"], mew=1.6)
+        ax.text(0.1, 0.9, f"95% interval: {lo:.3f} to {hi:.3f}", fontsize=9.5, color=t["muted"], va="center")
+    save(fig, "context_overview", theme)
+
+
+def detection_chart(theme):
+    """All ten pilot conditions with intervals."""
+    t = THEMES[theme]
+    fig, ax = plt.subplots(figsize=(10, 5.3))
+    fig.patch.set_facecolor(t["bg"])
+    ax.set_facecolor(t["bg"])
+    fig.subplots_adjust(left=0.28, right=0.91, top=0.97, bottom=0.12)
+    y, last = 0.0, None
+    side = ax.get_yaxis_transform()
     for exp, cond, k in ROWS:
         if exp != last:
-            y -= 0.55 if last else 0
-            ax.text(-0.02, y + 0.62, exp, transform=ax.get_yaxis_transform(), ha="right", va="center",
-                    fontsize=9, color=MUTED, fontweight="bold")
+            y -= 0.35 if last else 0
+            ax.text(-0.37, y, exp, transform=side, ha="left", va="center", fontsize=10.5, color=t["ink"],
+                    fontweight="bold")
+            y -= 0.85
             last = exp
         lo, hi = wilson(k, N)
-        ax.plot([lo, hi], [y, y], color=BLUE, lw=2, solid_capstyle="round")
-        ax.plot([k / N], [y], "o", color=BLUE, ms=7, mec=PAPER, mew=1.5)
-        ax.text(1.03, y, f"{k}/{N}", va="center", ha="left", fontsize=9, color=INK)
-        ticks.append(y)
-        labels.append(cond)
-        y -= 1
-    ax.set_yticks(ticks)
-    ax.set_yticklabels(labels, fontsize=9.5, color=INK)
+        ax.plot([lo, hi], [y, y], color=t["accent"], lw=3, solid_capstyle="round")
+        ax.plot([k / N], [y], "o", color=t["accent"], ms=8.5, mec=t["bg"], mew=1.6)
+        ax.text(-0.37, y, cond, transform=side, va="center", ha="left", fontsize=10.5, color=t["muted"])
+        ax.text(1.03, y, f"{k}/{N}", transform=side, va="center", ha="left", fontsize=10.5, color=t["ink"])
+        y -= 0.85
+    ax.set_yticks([])
     ax.set_xlim(0, 1.0)
-    ax.set_ylim(y + 0.4, 1.1)
+    ax.set_ylim(y + 0.3, 0.5)
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
-    ax.set_xticklabels(["0", "25%", "50%", "75%", "100%"], fontsize=9, color=MUTED)
-    ax.set_xlabel("Share of 50 samples where the planted bug was detected (dot), with 95% Wilson interval (bar)",
-                  fontsize=9, color=MUTED, labelpad=10)
-    ax.grid(axis="x", color=RULE, lw=0.8)
+    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=10, color=t["muted"])
+    ax.set_xlabel("Planted bugs detected, with 95% Wilson interval", fontsize=10, color=t["muted"], labelpad=8)
+    ax.grid(axis="x", color=t["rule"], lw=0.8)
     ax.set_axisbelow(True)
-    for s in ("top", "right", "left"):
-        ax.spines[s].set_visible(False)
-    ax.spines["bottom"].set_color(RULE)
+    for s in ax.spines.values():
+        s.set_visible(False)
     ax.tick_params(length=0)
-    ax.set_title("Pilot: aggregate detection, 50 samples per condition", loc="left", fontsize=12, color=INK, pad=22)
-    ax.text(0, 1.035, "One scanner model, synthetic Python samples. About six samples per bug class, so no per-class claim is made.",
-            transform=ax.transAxes, fontsize=8.5, color=MUTED)
-    fig.tight_layout()
-    fig.savefig(OUT / "aggregate_detection.png", facecolor=PAPER)
-    plt.close(fig)
-
-
-def conditions_picture():
-    """What the scanner is shown in each of the four context conditions. A schematic, not data."""
-    fig, axes = plt.subplots(1, 4, figsize=(11, 4.3), dpi=160)
-    fig.patch.set_facecolor(PAPER)
-    funcs = ["load_config()", "parse_request()", "copy_into_buffer()", "send_reply()"]
-    target = 2
-    panels = [
-        ("Full file", "Every function is shown.", [True] * 4, None),
-        ("One function only", "Only the function the harness\npicks as vulnerable.", [i == target for i in range(4)], None),
-        ("Function + template summary", "Plus one fixed comment that names\nthe other functions as benign.",
-         [i == target for i in range(4)], "# other functions: benign"),
-        ("Function + LLM summary", "Plus a model-written summary of the\nwhole file, under 100 words.",
-         [i == target for i in range(4)], "summary: sizes are set in\nload_config(), input is not\nchecked before the copy ..."),
-    ]
-    for ax, (title, sub, shown, note) in zip(axes, panels):
-        ax.set_xlim(0, 10)
-        ax.set_ylim(0, 12)
-        ax.axis("off")
-        ax.text(0, 11.6, title, fontsize=10.5, color=INK, fontweight="bold", va="top")
-        ax.text(0, 10.7, sub, fontsize=8, color=MUTED, va="top")
-        top = 7.55
-        if note:
-            ax.add_patch(FancyBboxPatch((0.2, top - 0.2), 9.4, 1.45, boxstyle="round,pad=0.05,rounding_size=0.25",
-                                        fc="#EEF4FB", ec=BLUE, lw=1))
-            ax.text(0.55, top + 0.55, note, fontsize=6.6, color=INK, va="center", family="monospace")
-        for i, name in enumerate(funcs):
-            yy = 5.6 - i * 1.62
-            on = shown[i]
-            ax.add_patch(FancyBboxPatch((0.2, yy), 9.4, 1.25, boxstyle="round,pad=0.05,rounding_size=0.25",
-                                        fc=PAPER if on else "#F3F5F9", ec=INK if on else RULE, lw=1.3 if on else 1,
-                                        ls="-" if on else (0, (3, 3))))
-            ax.text(0.6, yy + 0.62, name if on else name + "   hidden", fontsize=8, va="center",
-                    color=INK if on else "#9AA4B8", family="monospace")
-            if i == target:
-                ax.text(9.3, yy + 0.62, "planted bug", fontsize=7, va="center", ha="right", color=BLUE, fontweight="bold")
-    fig.suptitle("What the scanner is shown in each condition (schematic)", x=0.012, ha="left", fontsize=12, color=INK)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(OUT / "four_conditions.png", facecolor=PAPER)
-    plt.close(fig)
+    save(fig, "aggregate_detection", theme)
 
 
 if __name__ == "__main__":
-    detection_chart()
-    conditions_picture()
-    print("wrote", OUT / "aggregate_detection.png", "and", OUT / "four_conditions.png")
+    for name in THEMES:
+        context_overview(name)
+        detection_chart(name)

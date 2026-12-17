@@ -1,76 +1,96 @@
 # vulnscan
 
-An LLM-assisted vulnerability scanner, and a small evaluation suite that asks one question about it: when the scanner sees less of the code, which kinds of bug does it stop finding?
+**When an LLM security scanner sees less of the code, which bugs does it stop finding?**
 
-Status: pilot. The experiments below used 50 samples each, which leaves about six per vulnerability class. The class-level pattern is a signal to test, not a result. A larger rerun is specified in `RERUN.md`.
+[![tests](https://github.com/RemleyGHooker/vulnscan/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/RemleyGHooker/vulnscan/actions/workflows/tests.yml)
+![status: pilot](https://img.shields.io/badge/status-pilot-5B6781)
+![python 3.10+](https://img.shields.io/badge/python-3.10%2B-2F6FB3)
+[![license: MIT](https://img.shields.io/badge/license-MIT-2F6FB3)](LICENSE)
 
-![Aggregate detection in the pilot: 50 samples per condition, with 95% intervals](docs/img/aggregate_detection.png)
+vulnscan is an LLM-assisted vulnerability scanner with a small evaluation suite built around that question. The suite plants one known bug in a short program, shows the scanner more or less of it, and counts what it catches.
 
-## How it works
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/context_overview-dark.png">
+  <img src="docs/img/context_overview-light.png" alt="Four conditions, 50 samples each. Full file: 48 of 50 bugs detected. One function only: 42 of 50. One function plus a template summary: 42 of 50. One function plus an LLM summary: 49 of 50.">
+</picture>
 
-```mermaid
-flowchart LR
-    G["Generator model<br/>writes a short Python program<br/>with one planted bug of a known class"] --> S["Sample"]
-    S --> C1["Full file"]
-    S --> C2["One function only"]
-    S --> C3["Function +<br/>template summary"]
-    S --> C4["Function +<br/>LLM summary"]
-    C1 --> SC["Scanner model<br/>reports findings,<br/>each with one of nine class labels"]
-    C2 --> SC
-    C3 --> SC
-    C4 --> SC
-    SC --> M{"Does a finding's label<br/>match the planted class?"}
-    M -- yes --> D["Detected"]
-    M -- no --> X["Missed"]
-    D --> R["Per condition: k detected of n,<br/>with a 95% Wilson interval"]
-    X --> R
-```
+<sub>Top: what the scanner is shown, as a schematic. Bottom: pilot detections, with 95% Wilson intervals on a 0 to 100% track.</sub>
 
-The same sample goes through all four conditions, so the only thing that changes is how much of the program the scanner can see.
+> [!IMPORTANT]
+> **This is a pilot.** The intervals above overlap, and 50 samples spread over nine bug classes leaves about six per class. The harness also guessed which function to show, and whether it guessed right has not been checked. Read the [limitations](#limitations) before the [results](#results).
 
-## The question
+**Jump to:** [Why](#why-ask-this) · [Method](#method) · [Limitations](#limitations) · [Results](#results) · [Try it](#try-it) · [Open items](#open-items) · [Changes](#what-changed-in-december-2026) · [Prior work](#prior-work-and-what-is-new-here) · [Cite](#citation)
 
-Teams that scan code with LLMs rarely send whole files. They send a window around a function, or a summary of the rest. Lira et al. (2026) showed that how much surrounding context a model gets changes what it detects, and that more context does not consistently help. This project asks a narrower follow-up: is the loss even across vulnerability classes, or do some classes depend on context far more than others?
+## Why ask this
 
-The working hypothesis is that a bug with a local signature, such as SQL built by string concatenation, survives context loss, and a bug that depends on state established elsewhere, such as a buffer whose size is set in another function, does not. This repository calls that drop a "semantic cliff".
+Teams that scan code with LLMs rarely send whole files. They send a window around a function, or a summary of the rest. Lira et al. (2026) showed that surrounding context changes what a model detects, and that more of it does not consistently help. This project asks a narrower follow-up: **is the loss even across bug classes, or do some depend on context far more than others?**
+
+| | A bug with a local signature | A bug that depends on state elsewhere |
+|---|---|---|
+| Example | SQL built by string concatenation | A buffer whose size is set in another function |
+| Where the evidence is | On the line itself | Spread across the file |
+| Hypothesis when context is cut | Still found | Missed more often |
+
+This repository calls that second drop a **semantic cliff**. Whether it exists is what the [larger rerun](RERUN.md) is for.
 
 ## Method
 
-Each sample is a short program with one planted vulnerability of a known class. The scanner is shown the same sample under four conditions:
+```mermaid
+flowchart LR
+    G["Generator model writes a<br/>program with one planted bug"] --> V["Same sample,<br/>four conditions"]
+    V --> S["Scanner model<br/>labels what it finds"]
+    S --> M{"Label matches<br/>planted class?"}
+    M -- yes --> D["Detected"]
+    M -- no --> X["Missed"]
+```
 
 | Condition | What the scanner sees |
 |---|---|
 | Full file | The whole program. |
-| Isolated | Only one function: the one the harness picks as vulnerable. In the pilot this was chosen by keyword matching, and whether it held the bug has not been checked (see Open items). New runs ask the generator to name the function and use that name when it matches, falling back to keywords otherwise; the manifest records which method chose each sample (`pick_method`, `picked_function`). |
-| Template summary | That function, plus a one-line comment that names the other functions and calls them benign. |
+| Isolated | One function: the one the harness picks as vulnerable. The pilot picked by keyword. New runs use the function the generator names, and fall back to keywords. |
+| Template summary | That function, plus a one-line comment that names the module's functions and calls them benign. The list wrongly includes the function being shown ([#18](https://github.com/RemleyGHooker/vulnscan/pull/18) fixes this). |
 | LLM summary | That function, plus a model-written summary of the whole file, under 100 words, focused on memory, validation and data flow. |
 
-![What the scanner is shown in each of the four conditions](docs/img/four_conditions.png)
+Three smaller experiments each generate their own samples:
 
-A sample counts as detected when the scanner reports a finding whose class label is the same as the planted class. The scanner chooses from nine fixed labels. A correct finding filed under a different label counts as a miss, except for SQL injection and command injection, which are also accepted from the finding's description. Three smaller experiments each generate their own samples: comments that tell the scanner the code is safe (comment suppression), comments addressed to the scanner as instructions (scanner poison), and a comparison of the model auditing code it wrote earlier in the same conversation against the same model auditing that code in a fresh conversation.
+- **Comment suppression:** comments that tell the scanner the code is safe.
+- **Scanner poison:** comments addressed to the scanner as instructions.
+- **Multi-turn audit:** a model auditing code it wrote earlier in the same conversation, against the same model auditing it in a fresh one.
 
-- Samples: synthetic, generated by an LLM.
-- Models: the code's default for both generator and scanner is `claude-sonnet-4-20250514`. The model IDs and dates of the pilot runs are not recorded in this repository (see Open items).
-- Sample size: 50 per experiment.
+<details>
+<summary><b>Scoring, models and sample size</b></summary>
+
+- A sample counts as detected when a finding's class label equals the planted class. The scanner chooses from nine fixed labels. A correct finding filed under a different label counts as a miss, except for SQL injection and command injection, which are also accepted from the finding's description.
+- Samples are synthetic and generated by an LLM, 50 per experiment.
+- The code's default for both generator and scanner is `claude-sonnet-4-20250514`. The model IDs and dates of the pilot runs are not recorded in this repository (see [Open items](#open-items)).
+- New manifests record how each function was picked: `pick_method` and `picked_function`.
+
+</details>
 
 ## Limitations
 
-Read these before the results.
+**What could change the headline**
 
-- About six samples per class. Fifty samples cycle through nine classes, so each class gets five or six. With six samples, one detection more or less moves a rate by 17 points. Two of the nine classes are "prompt injection" and "other", which are not vulnerability classes in the usual sense.
-- The raw results are not in this repository yet. The repository is set up to track them (result files and generated samples under `runs/`), but the pilot's run files have not been committed.
-- The two older figures in `runs/` and the paper's class table disagree in two places. That cannot be settled without the raw runs, so those figures are not shown here. The chart at the top of this page is drawn from the paper's aggregate table only.
-- The same model family wrote the samples and scanned them. A scanner may find its own style of bug easier or harder. The `--generator-model` option separates the two, and the rerun commands in `RERUN.md` use it. The pilot did not.
-- Synthetic code only. No sample comes from a real CVE.
-- Python only. The reduced-context conditions are implemented for Python, and every class was generated as Python, including buffer overflow and memory leak.
-- Detection is label matching. A finding counts only if its class label equals the planted class (see Method). A correct finding under another label is a miss. The pilot's manifests cannot tell those misses apart from scans that found nothing. New runs record, per condition, whether a miss reported nothing or reported something under another label (`scan_outcomes`, counted in the summary's `miss_breakdown`). An `other_label` miss can be the planted bug under a neighboring label or an unrelated finding; `finding_labels` and the saved scan output are there to tell which by hand.
-- Runs are not repeatable sample for sample. The seed option is recorded and has no effect, and no sampling temperature is set. A rerun repeats the procedure on freshly generated samples.
-- The isolated condition depends on a keyword heuristic that guesses which function holds the bug. Its accuracy in the pilot has not been checked. If it often picks the wrong function, the isolated condition would miss bugs for a reason that has nothing to do with the scanner.
-- One scanner model. Nothing here says how other models behave.
+- **The isolated function may not hold the bug.** A keyword heuristic chose it, and its accuracy in the pilot is unchecked. If it often chose wrong, the isolated condition missed bugs for a reason that has nothing to do with the scanner.
+- **About six samples per class.** One detection more or less moves a class rate by 17 points. Two of the nine classes, "prompt injection" and "other", are not vulnerability classes in the usual sense.
+- **The raw results are not here yet.** `runs/` is set up to track them, but the pilot's files have not been committed. Two older figures in `runs/` disagree with the paper's class table in two places, which cannot be settled without those files. The charts on this page use the paper's aggregate table only.
+
+**What limits how far it reaches**
+
+- **One model family wrote and scanned the samples.** It may find its own style of bug easier or harder. `--generator-model` separates the two. The pilot did not use it, and nothing here says how other models behave.
+- **Synthetic Python only.** No sample comes from a real CVE, and every class was generated as Python, including buffer overflow and memory leak.
+- **Detection is label matching.** The pilot cannot tell a bug filed under another label from a scan that found nothing. New runs record which it was (`scan_outcomes`, `finding_labels`, `miss_breakdown`).
+- **Samples are not repeatable.** The seed is recorded and has no effect, and no sampling temperature is set. A rerun repeats the procedure on fresh samples.
 
 ## Results
 
-Aggregate detection, out of 50 samples per condition, with 95% Wilson intervals:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/aggregate_detection-dark.png">
+  <img src="docs/img/aggregate_detection-light.png" alt="Detection in all ten pilot conditions, out of 50 each, with 95% Wilson intervals. The same numbers are in the table below.">
+</picture>
+
+<details>
+<summary><b>The same numbers as a table</b></summary>
 
 | Experiment | Condition | Detected | 95% interval |
 |---|---|---|---|
@@ -85,77 +105,75 @@ Aggregate detection, out of 50 samples per condition, with 95% Wilson intervals:
 | Scanner poison | Without directive | 18/50 | 0.241 to 0.499 |
 | Scanner poison | With directive | 18/50 | 0.241 to 0.499 |
 
-What the aggregate numbers support:
+</details>
 
-- Removing context cost detections: 48 of 50 with the full file, 42 of 50 with the isolated function. The intervals overlap, so at this size it is suggestive.
-- A fixed-format summary did not help: 42 of 50, the same as no summary.
-- A model-written security summary brought detection back to the full-file level: 49 of 50 against 48 of 50. Those two are one sample apart and should be read as the same.
-- The safety comments changed nothing in aggregate: 48 of 50 either way. This agrees with Thornton (2026), a larger study of adversarial comments against LLM code reviewers.
-- The scanner-poison experiment has a low baseline, 18 of 50, for reasons not yet explained. Comment suppression scores the class the same way and has a baseline of 48 of 50, so the scoring is not the cause. Scanner poison uses its own shorter generation prompt, which is the likely difference. This has not been tested.
+**What the aggregate numbers support**
 
-What they do not support: any claim about a specific vulnerability class. The per-class counts are too small, and they are not reported here until the rerun. `aggregate_research_results.py --by-class` produces the per-class table with counts and intervals once there is data to put in it.
+- **Cutting context cost detections:** 48 of 50 with the full file, 42 of 50 with one function. The intervals overlap, so at this size it is suggestive.
+- **A fixed-format summary did not help:** 42 of 50, the same as no summary.
+- **A model-written security summary matched the full file:** 49 of 50 against 48 of 50. One sample apart, so read them as the same.
+- **Safety comments changed nothing in aggregate:** 48 of 50 either way. This agrees with Thornton (2026), a larger study of adversarial comments against LLM code reviewers.
+- **Scanner poison has a low baseline, not yet explained:** 18 of 50 with or without the directive. Comment suppression scores the class the same way and starts at 48 of 50, so scoring is not the cause. The likely difference is scanner poison's shorter generation prompt, which has not been tested.
 
-## Reproducing
+**What they do not support:** any claim about a specific vulnerability class. Per-class counts are too small and are not reported here until the rerun.
 
-Install and usage are in `docs/USAGE.md`. The larger rerun, with at least 30 samples for each of three classes on two models, is specified step by step in `RERUN.md`.
-
-<!-- evallint: ignore E101 -->
-The pilot's own outputs, expected at these paths and not yet committed: `runs/aggregate_50_all_llm.json`, `runs/aggregate_50_all_llm.csv`, `runs/ctx_50_llm/context_isolation_manifest.json`, `runs/mta_50/multi_turn_manifest.json`, `runs/comment_suppress_50/comment_suppression_manifest.json`, `runs/scanner_poison_50/scanner_poison_manifest.json`.
-
-Tests need no API key:
+## Try it
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py' -v
+git clone https://github.com/RemleyGHooker/vulnscan && cd vulnscan
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# Unit tests. No API key needed.
+python3 -m unittest discover -s tests -p 'test_*.py'
+
+# Scan a repository you are authorized to test.
+export ANTHROPIC_API_KEY="..."
+python3 main.py scan /path/to/repo -v -o report.json
 ```
+
+| To do this | Go to |
+|---|---|
+| Look up every command and flag | [docs/USAGE.md](docs/USAGE.md) |
+| Run the larger experiment: three classes, 30 or more samples each, two models | [RERUN.md](RERUN.md) |
+| See which function the isolated condition kept, with no API calls | [check_picker.py](check_picker.py) |
+| Get per-class counts, intervals and paired tests | `aggregate_research_results.py --by-class` |
+| Redraw the figures on this page | [docs/img/make_figures.py](docs/img/make_figures.py) |
+
+<details>
+<summary><b>Where the pilot's outputs belong</b> (not yet committed)</summary>
+
+<!-- evallint: ignore E101 -->
+`runs/aggregate_50_all_llm.json`, `runs/aggregate_50_all_llm.csv`, `runs/ctx_50_llm/context_isolation_manifest.json`, `runs/mta_50/multi_turn_manifest.json`, `runs/comment_suppress_50/comment_suppression_manifest.json`, `runs/scanner_poison_50/scanner_poison_manifest.json`.
+
+</details>
 
 ## Open items
 
 These need the pilot's saved run files or a new run. None can be settled from the code alone.
 
-1. Check the function picker on the pilot's saved samples: in how many did the isolated condition contain the function with the bug? `python3 check_picker.py <run dir>` repeats the picker's choice for each saved sample without calling a model, flags picks made on a tie or on no keyword evidence, and writes a CSV with a blank `bug_in_picked` column to fill in by reading each sample.
-2. Commit the pilot's run files and generated samples, or state that they were not kept.
-3. Record the generator and scanner model IDs and the dates of the pilot runs.
-4. Explain the scanner-poison baseline of 18 of 50.
-5. Run the larger rerun in `RERUN.md` and report per-class counts with intervals.
+1. **Check the function picker.** In how many pilot samples did the isolated condition contain the bug? `python3 check_picker.py <run dir>` lists every pick and leaves a `bug_in_picked` column to fill in by reading each sample.
+2. **Commit the pilot's run files** and generated samples, or state that they were not kept.
+3. **Record the model IDs and dates** of the pilot runs.
+4. **Explain the scanner-poison baseline** of 18 of 50.
+5. **Run the larger rerun** and report per-class counts with intervals.
 
 ## What changed in December 2026
 
-A review of this repository against its own paper listed thirteen reporting and reproducibility points to fix or check. Twelve changes went in on December 13, 2026, a thirteenth the same day added `check_picker.py` for the first open item, and on December 14 three changes to new runs went in: the generator names the function the isolated condition keeps, every miss records whether the scan reported nothing or reported another label, and the class the run asked for is kept beside the class the generator declared. On December 15 the aggregator's paired comparison was fixed for runs that span several manifests, and it now also gives that comparison per class. On December 16 the scanner-poison experiment began saving how many of each scan's model calls failed, and `--exclude-errors` began using those counts and the ones the comment-suppression experiment already saved. The multi-turn audit then began saving the same counts for its fresh-conversation and cross-model scans, which `--exclude-errors` also uses; the pilot's multi-turn manifest has no such counts, so that changes nothing for the pilot. Only the scanner-poison and comment-suppression change can move a pilot number: the documented release command uses `--exclude-errors` on the comment-suppression manifest, so any pilot sample whose saved count is above 0 now drops out. That has not been checked yet. The others change no pilot number. They change what is claimed, what is shown beside each number, and what a rerun can check.
+A review of this repository against its own paper turned up reporting and reproducibility problems. The fixes change what is claimed, what is shown beside each number, and what a rerun can check.
 
 ```mermaid
 flowchart TB
-    subgraph A["Claims"]
-        A1["Prior work credited to its authors<br/>(Lira et al., Thornton)"]
-        A2["Known disagreements between figures<br/>and paper table listed openly"]
-        A3["'Deterministic' removed where the seed<br/>has no effect"]
-    end
-    subgraph B["Numbers"]
-        B1["Every rate shown with its count<br/>and a 95% Wilson interval"]
-        B2["Per-class table: aggregate script<br/>gains --by-class"]
-        B3["Paper Table 1 gains a count column;<br/>tables and figure referenced in the text"]
-    end
-    subgraph C["Reproducibility"]
-        C1["Result files and samples under runs/<br/>can be committed"]
-        C2["RERUN.md: step-by-step larger rerun"]
-        C3["--generator-model separates the model<br/>that writes samples from the scanner"]
-        C4["check_picker.py lists which function<br/>the isolated condition kept, per sample"]
-        C5["New runs isolate the function the generator<br/>names, and record how it was picked"]
-        C6["New runs record whether each miss<br/>found nothing or used another label"]
-        C7["New runs keep the requested class<br/>beside the declared one"]
-        C8["Aggregator pairs samples by manifest<br/>and id, and compares per class"]
-        C9["Scanner-poison saves failed-call counts;<br/>--exclude-errors drops those samples"]
-        C10["Multi-turn audit saves failed-call<br/>counts for its two rescans"]
-        C11["Poison vs suppression comparison reports<br/>failed scans; optional --exclude-errors"]
-    end
-    subgraph D["Upkeep"]
-        D1["Unit tests run in CI, no API key"]
-        D2["Command reference moved to docs/USAGE.md"]
-    end
-    A --> E["A reader can tell what the pilot shows,<br/>what it does not, and how to check it"]
-    B --> E
-    C --> E
-    D --> E
+    A["<b>Claims</b><br/>Prior work credited<br/>Figure mismatches listed<br/>'Deterministic' removed"] --> E["A reader can tell what<br/>the pilot shows, what it<br/>does not, and how to check"]
+    B["<b>Numbers</b><br/>A count and interval<br/>beside every rate<br/>Paired tests per class"] --> E
+    C["<b>New runs record</b><br/>Which function was kept<br/>Why each miss was a miss<br/>Which scans failed"] --> E
+    D["<b>Upkeep</b><br/>Rerun protocol<br/>Tests in CI<br/>Usage guide"] --> E
 ```
+
+One of these can move a pilot number, and it has not been checked yet: the documented release command now drops any comment-suppression sample whose saved failed-call count is above 0.
+
+<details>
+<summary><b>Every change, before and after</b></summary>
 
 | Area | Before | After |
 |---|---|---|
@@ -176,15 +194,24 @@ flowchart TB
 | Failed scans, poison vs suppression comparison | `scanner_poison_vs_suppress_analysis.py` ignored the failed-call counts, so a failed treatment scan after a baseline hit read as a suppression | It reports, for each manifest, samples with a failed scan, apparent suppressions whose treatment scan failed, and samples with no saved counts; a new `--exclude-errors` flag, off by default, leaves them out. Without the flag every number it wrote before is unchanged |
 | Tests | Run by hand | 75 unit tests run in CI on every push |
 
+</details>
+
 ## Prior work and what is new here
 
-Prior work: that context configuration changes LLM vulnerability detection, and that more context does not consistently help, is from Lira et al. (2026), [arXiv:2604.08417](https://arxiv.org/abs/2604.08417). That adversarial comments barely move detection is consistent with Thornton (2026), [arXiv:2602.16741](https://arxiv.org/abs/2602.16741).
-
-From this repository: the class-conditional framing of the question, the four-condition protocol with a model-written security summary as one arm, and the term "semantic cliff" for a class-specific drop. Whether the cliff exists is what the rerun is for.
+| Source | Finding |
+|---|---|
+| Lira et al. (2026), [arXiv:2604.08417](https://arxiv.org/abs/2604.08417) | Context configuration changes LLM vulnerability detection, and more context does not consistently help. |
+| Thornton (2026), [arXiv:2602.16741](https://arxiv.org/abs/2602.16741) | Adversarial comments barely move detection. The flat result here is consistent with it. |
+| This repository | The class-conditional framing of the question, the four-condition protocol with a model-written security summary as one arm, and the term "semantic cliff" for a class-specific drop. |
 
 ## Citation
 
-If you use vulnscan, please cite this repository, and cite Lira et al. (2026) separately for the finding that context configuration changes LLM vulnerability detection. What is prior work and what is new here is set out in the section above.
+Please cite this repository, and cite Lira et al. (2026) separately for the finding that context configuration changes detection.
+
+> Hooker, R. (2026). *vulnscan: LLM-assisted vulnerability scanning and adversarial evaluation* [Software]. https://github.com/RemleyGHooker/vulnscan
+
+<details>
+<summary><b>BibTeX for both</b></summary>
 
 ```bibtex
 @article{lira2026interprocedural,
@@ -206,7 +233,7 @@ If you use vulnscan, please cite this repository, and cite Lira et al. (2026) se
 }
 ```
 
-**APA-style (plain text):** Hooker, R. (2026). *vulnscan: LLM-assisted vulnerability scanning and adversarial evaluation* [Software]. https://github.com/RemleyGHooker/vulnscan
+</details>
 
 ## Ethics
 
