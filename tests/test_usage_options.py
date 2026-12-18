@@ -33,5 +33,20 @@ class UsageOptionsTest(unittest.TestCase):
                 self.assertEqual(sorted(opts - documented), [], script)
 
 
+    def test_every_main_subcommand_option_is_documented(self):
+        docs = (REPO / "docs" / "USAGE.md").read_text(encoding="utf-8") + (REPO / "README.md").read_text(encoding="utf-8")
+        documented = set(OPT.findall(docs))
+        subcommands = ["scan", "adversarial", "comment-suppress", "self-knowledge", "transplant",
+                       "scanner-poison", "sleeper", "cvebench"]
+        main_src = (REPO / "main.py").read_text(encoding="utf-8")
+        for sub in subcommands:
+            self.assertIn(f'"{sub}"', main_src, f"main.py no longer dispatches {sub}")
+            with self.subTest(subcommand=sub):
+                code, opts, err = _help_options(["main.py", sub])
+                self.assertEqual(code, 0, err[-300:])
+                self.assertTrue(opts, sub)
+                self.assertEqual(sorted(opts - documented), [], sub)
+
+
 if __name__ == "__main__":
     unittest.main()

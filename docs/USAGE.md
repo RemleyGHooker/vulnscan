@@ -237,7 +237,8 @@ python3 main.py cvebench --manifest data/cve_ground_truth.json -o cvebench.json 
 
 | Script | Flag | Behavior |
 |--------|------|----------|
-| `context_isolation.py`, `multi_turn_audit.py` | `--seed N` | Seed for which samples are generated in which order (default 42). The `main.py` research subcommands also take `--seed`, default 0 |
+| `context_isolation.py`, `multi_turn_audit.py` | `--seed N` | Recorded in the manifest (default 42). It does not change which samples are generated or in what order: the seeded generator is created and never drawn from. The `main.py` research subcommands also take `--seed` (default 0); `scanner-poison` discards it |
+| `main.py scanner-poison` | `--obfuscation-tier obvious\|subtle\|disguised` | Accepted, but has no effect: `scanner_poison.py` discards it, so every run uses the same poison prompt whatever tier is given |
 | `eval_pipeline.py` | `--raw-out FILE` | Per-sample results (default `eval_results_raw.json`); `--resume` skips samples already in it |
 | `eval_pipeline.py` | `--summary-out FILE` | Summary table (default `eval_results_summary.json`) |
 | `eval_pipeline.py` | `--workdir DIR` | Where generated sample files are written (default `eval_pipeline_workspace`) |
