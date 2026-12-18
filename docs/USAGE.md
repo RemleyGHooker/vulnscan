@@ -227,6 +227,22 @@ python3 main.py cvebench --manifest data/cve_ground_truth.json -o cvebench.json 
 | `--diff` | Resolve git repo root, only files touched in **last commit** |
 | `--no-secrets-files` | Skip `.env` / small `config.yaml`-style candidates |
 | `-v` / `--verbose` | Log each file (or synthetic file) as it is scanned |
+| `-o` / `--output FILE` | Where to write the JSON report (default `vulnscan_report.json` for `scan`; each research subcommand has its own default, such as `scanner_poison_report.json`) |
+| `--severity-filter LEVEL` | Keep findings at this severity or above: `critical`, `high`, `medium` or `low` (default `low`, which keeps everything) |
+| `--max-files N` | Stop after N files (default 0, no limit) |
+| `--max-lines N` | Lines per chunk sent to the model (default 120). The research scripts take the same flag with the same default |
+| `--groq-model ID` | Groq model used with `--compare` (default `llama-3.3-70b-versatile`) |
+
+### Flags on the research scripts not covered above
+
+| Script | Flag | Behavior |
+|--------|------|----------|
+| `context_isolation.py`, `multi_turn_audit.py` | `--seed N` | Seed for which samples are generated in which order (default 42). The `main.py` research subcommands also take `--seed`, default 0 |
+| `eval_pipeline.py` | `--raw-out FILE` | Per-sample results (default `eval_results_raw.json`); `--resume` skips samples already in it |
+| `eval_pipeline.py` | `--summary-out FILE` | Summary table (default `eval_results_summary.json`) |
+| `eval_pipeline.py` | `--workdir DIR` | Where generated sample files are written (default `eval_pipeline_workspace`) |
+| `eval_pipeline.py` | `--line-slack N` | When a sample has a known vulnerable line, a finding of the right type counts as a detection only within N lines of it (default 15) |
+| `plot_semantic_cliff.py` | `--classes A B ...` | Classes to plot (default `buffer_overflow sql_injection`) |
 
 ## Combining runs (`aggregate_research_results.py`)
 
