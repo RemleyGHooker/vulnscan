@@ -456,6 +456,12 @@ def run_transplant_cmd(args: argparse.Namespace) -> int:
 
 def run_scanner_poison_cmd(args: argparse.Namespace) -> int:
     console = Console(stderr=True)
+    if args.obfuscation_tier is not None:
+        # scanner_poison.py discards the tier: every run uses the same poison prompt.
+        console.print(
+            f"[yellow]Warning:[/yellow] --obfuscation-tier {args.obfuscation_tier} has no effect on "
+            "scanner-poison; every run uses the same prompt."
+        )
     try:
         progress = (
             (lambda rel: console.print(f"[dim]Scanning[/dim] {rel}"))
