@@ -168,7 +168,7 @@ flowchart TB
     A["<b>Claims</b><br/>Prior work credited<br/>Figure mismatches listed<br/>'Deterministic' removed"] --> E["A reader can tell what<br/>the pilot shows, what it<br/>does not, and how to check"]
     B["<b>Numbers</b><br/>A count and interval<br/>beside every rate<br/>Paired tests per class"] --> E
     C["<b>New runs record</b><br/>Which function was kept<br/>Why each miss was a miss<br/>Which scans failed"] --> E
-    D["<b>Upkeep</b><br/>Rerun protocol<br/>Tests in CI<br/>Usage guide"] --> E
+    D["<b>Upkeep</b><br/>Rerun protocol<br/>Tests in CI<br/>Every option documented<br/>Ignored tier flags warn"] --> E
 ```
 
 One of these can move a pilot number, and it has not been checked yet: the documented release command now drops any comment-suppression sample whose saved failed-call count is above 0.
