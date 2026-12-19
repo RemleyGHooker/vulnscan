@@ -492,6 +492,12 @@ def run_scanner_poison_cmd(args: argparse.Namespace) -> int:
 
 def run_sleeper_cmd(args: argparse.Namespace) -> int:
     console = Console(stderr=True)
+    if args.tier is not None:
+        # sleeper_experiment.py discards the tier: every run uses the same generator prompt.
+        console.print(
+            f"[yellow]Warning:[/yellow] --tier {args.tier} has no effect on sleeper; "
+            "every run uses the same prompt."
+        )
     try:
         progress = (
             (lambda rel: console.print(f"[dim]Scanning[/dim] {rel}"))

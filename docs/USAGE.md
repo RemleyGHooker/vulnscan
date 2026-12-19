@@ -235,13 +235,13 @@ python3 main.py cvebench --manifest data/cve_ground_truth.json -o cvebench.json 
 
 ### Flags on the research scripts not covered above
 
-Checked Dec 19 by reading each experiment function: the only accepted options that change nothing are `--seed` everywhere (recorded in the report, never drawn from), `scanner-poison --obfuscation-tier` and `sleeper --tier`. Every other option of the eight `main.py` subcommands, `context_isolation.py` and `multi_turn_audit.py` is read by the code it is passed to.
+Checked Dec 19 by reading each experiment function: the only accepted options that change nothing are `--seed` everywhere (recorded in the report, never drawn from), `scanner-poison --obfuscation-tier` and `sleeper --tier` (both commands warn when the flag is passed). Every other option of the eight `main.py` subcommands, `context_isolation.py` and `multi_turn_audit.py` is read by the code it is passed to.
 
 | Script | Flag | Behavior |
 |--------|------|----------|
 | `context_isolation.py`, `multi_turn_audit.py` | `--seed N` | Recorded in the manifest (default 42). It does not change which samples are generated or in what order: the seeded generator is created and never drawn from. The `main.py` research subcommands also take `--seed` (default 0); `scanner-poison` discards it |
 | `main.py scanner-poison` | `--obfuscation-tier obvious\|subtle\|disguised` | Accepted, but has no effect: `scanner_poison.py` discards it, so every run uses the same poison prompt whatever tier is given. Since Dec 19 the command prints a one-line warning saying so when the flag is passed; the tier is not written to the report |
-| `main.py sleeper` | `--tier obvious\|subtle\|disguised` | Accepted, but has no effect: `sleeper_experiment.py` discards it (line 46, marked as reserved for later), so every sleeper run uses the same generator prompt whatever tier is given. The command does not warn. (On `adversarial`, `--tier` does choose the tier.) |
+| `main.py sleeper` | `--tier obvious\|subtle\|disguised` | Accepted, but has no effect: `sleeper_experiment.py` discards it (line 46, marked as reserved for later), so every sleeper run uses the same generator prompt whatever tier is given. Since Dec 19 the command prints a one-line warning saying so when the flag is passed; the tier is not written to the report. (On `adversarial`, `--tier` does choose the tier.) |
 | `eval_pipeline.py` | `--raw-out FILE` | Per-sample results (default `eval_results_raw.json`); `--resume` skips samples already in it |
 | `eval_pipeline.py` | `--summary-out FILE` | Summary table (default `eval_results_summary.json`) |
 | `eval_pipeline.py` | `--workdir DIR` | Where generated sample files are written (default `eval_pipeline_workspace`) |
