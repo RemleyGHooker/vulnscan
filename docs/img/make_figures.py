@@ -4,6 +4,11 @@
 
 Detection counts are the k-of-50 values in the paper's Table 1, typed in below. Nothing
 here reads run files. The intervals are 95% Wilson intervals computed in this script.
+
+Rerunning it on another machine draws the same figures but not byte-identical files:
+text is rasterized with whichever of Inter or DejaVu Sans is installed. Checked Dec 20
+with matplotlib 3.11.2: every bar, interval and label matched the committed PNGs; about
+1.5 percent of pixels differed, all along glyph edges.
 """
 from math import sqrt
 from pathlib import Path
