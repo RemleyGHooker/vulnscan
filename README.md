@@ -48,7 +48,7 @@ flowchart LR
 |---|---|
 | Full file | The whole program. |
 | Isolated | One function: the one the harness picks as vulnerable. The pilot picked by keyword. New runs use the function the generator names, and fall back to keywords. |
-| Template summary | That function, plus a one-line comment that names the module's functions and calls them benign. The list wrongly includes the function being shown ([#18](https://github.com/RemleyGHooker/vulnscan/pull/18) fixes this). |
+| Template summary | That function, plus a one-line comment that names the other functions. The pilot's code also listed the function being shown and called them all benign. New runs list only the others and make no claim about them. |
 | LLM summary | That function, plus a model-written summary of the whole file, under 100 words, focused on memory, validation and data flow. |
 
 Three smaller experiments each generate their own samples:
