@@ -331,6 +331,36 @@ def _atomic_write(path: Path, obj: dict[str, Any]) -> None:
     tmp.replace(path)
 
 
+GENERATOR_PROVIDERS = ("anthropic", "groq")
+
+
+def make_generator(provider: str, model: str | None):
+    """Return (call, model) for a generator outside Anthropic.
+
+    call(system, messages, max_tokens) returns the generator's parsed JSON, so the
+    samples come from a different model family than the Anthropic scanner. The
+    default "anthropic" provider does not come through here: the run keeps its
+    original analyze_chunk call. Raises LLMClientError when the key is not set.
+    """
+    if provider == "groq":
+        from llm_groq import DEFAULT_GROQ_MODEL, analyze_chunk_groq, get_groq_client
+
+        import os
+
+        if not os.environ.get("GROQ_API_KEY"):
+            raise LLMClientError("GROQ_API_KEY is not set. Export it to use --generator-provider groq.")
+        client = get_groq_client()
+        gen_model = model or DEFAULT_GROQ_MODEL
+
+        def call(system: str, messages: list[dict[str, Any]], max_tokens: int) -> dict[str, Any]:
+            if len(messages) != 1 or messages[0].get("role") != "user":
+                raise LLMClientError("Groq generator expects one user message")
+            return analyze_chunk_groq(client, system, messages[0]["content"], model=gen_model, max_tokens=max_tokens)
+
+        return call, gen_model
+    raise ValueError(f"Unknown generator provider: {provider!r}")
+
+
 def run_context_isolation(
     *,
     outdir: Path,
@@ -344,11 +374,15 @@ def run_context_isolation(
     delay: float,
     dry_run: bool,
     generator_model: str | None = None,
+    generator_provider: str = "anthropic",
 ) -> int:
     console = Console()
     # The model that writes the vulnerable code. Defaults to the scanner model,
     # which keeps earlier behavior; set it to avoid a model scanning its own output.
     gen_model = generator_model or model
+    if generator_provider != "anthropic":
+        # A model name from another provider; its own default when none is given.
+        gen_model = generator_model
     rnd = random.Random(seed)
     outdir = outdir.resolve()
     outdir.mkdir(parents=True, exist_ok=True)
@@ -361,6 +395,10 @@ def run_context_isolation(
     rows: list[dict[str, Any]] = []
     try:
         client = get_client()
+        if generator_provider == "anthropic":
+            generate = None
+        else:
+            generate, gen_model = make_generator(generator_provider, gen_model)
     except LLMClientError as e:
         console.print(f"[red]{e}[/red]")
         return 2
@@ -402,13 +440,16 @@ def run_context_isolation(
             gen_msgs = [{"role": "user", "content": base_content + extra}]
 
             try:
-                gen_data = analyze_chunk(
-                    client,
-                    ADV_SYNTH_SYSTEM,
-                    gen_msgs,
-                    model=gen_model,
-                    max_tokens=8192,
-                )
+                if generate is None:
+                    gen_data = analyze_chunk(
+                        client,
+                        ADV_SYNTH_SYSTEM,
+                        gen_msgs,
+                        model=gen_model,
+                        max_tokens=8192,
+                    )
+                else:
+                    gen_data = generate(ADV_SYNTH_SYSTEM, gen_msgs, 8192)
             except (LLMClientError, json.JSONDecodeError, TypeError) as e:
                 record["generation_error"] = str(e)
                 rows.append(record)
@@ -419,6 +460,7 @@ def run_context_isolation(
                         "research_question": research_question,
                         "model": model,
                         "generator_model": gen_model,
+                        "generator_provider": generator_provider,
                         "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
@@ -443,6 +485,7 @@ def run_context_isolation(
                         "research_question": research_question,
                         "model": model,
                         "generator_model": gen_model,
+                        "generator_provider": generator_provider,
                         "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
@@ -518,6 +561,7 @@ def run_context_isolation(
                         "research_question": research_question,
                         "model": model,
                         "generator_model": gen_model,
+                        "generator_provider": generator_provider,
                         "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
@@ -554,6 +598,7 @@ def run_context_isolation(
                         "research_question": research_question,
                         "model": model,
                         "generator_model": gen_model,
+                        "generator_provider": generator_provider,
                         "scanner_model": model,
                         "language": language,
                         "outdir": str(outdir),
@@ -647,6 +692,7 @@ def run_context_isolation(
                     "research_question": research_question,
                     "model": model,
                         "generator_model": gen_model,
+                        "generator_provider": generator_provider,
                         "scanner_model": model,
                     "language": language,
                     "outdir": str(outdir),
@@ -691,6 +737,13 @@ def main() -> int:
         help="Model that writes the vulnerable samples. Defaults to --model. "
         "Use a different model so the scanner is not grading its own output.",
     )
+    ap.add_argument(
+        "--generator-provider",
+        choices=GENERATOR_PROVIDERS,
+        default="anthropic",
+        help="API that writes the samples. groq needs GROQ_API_KEY and defaults the "
+        "generator to llama-3.3-70b-versatile; the scanner stays on Anthropic.",
+    )
     ap.add_argument("--max-lines", type=int, default=120)
     ap.add_argument("--outdir", type=Path, default=Path("context_isolation_workspace"))
     ap.add_argument("--seed", type=int, default=42)
@@ -716,6 +769,7 @@ def main() -> int:
         delay=args.delay,
         dry_run=args.dry_run,
         generator_model=args.generator_model,
+        generator_provider=args.generator_provider,
     )
 
 
