@@ -49,7 +49,7 @@ flowchart LR
 | Full file | The whole program. |
 | Isolated | One function: the one the harness picks as vulnerable. The pilot picked by keyword. New runs use the function the generator names, and fall back to keywords. |
 | Template summary | That function, plus a one-line comment that names the module's functions and calls them benign. The list wrongly includes the function being shown ([#18](https://github.com/RemleyGHooker/vulnscan/pull/18) fixes this). |
-| LLM summary | That function, plus a model-written summary of the whole file, under 100 words, focused on memory, validation and data flow. |
+| LLM summary | That function, plus a model-written summary of the whole file, under 100 words, focused on memory, validation and data flow. If the call that writes the summary fails, the harness falls back to the template summary, so that sample is really a template-summary result. |
 
 Three smaller experiments each generate their own samples:
 
@@ -158,6 +158,7 @@ These need the pilot's saved run files or a new run. None can be settled from th
 3. **Record the model IDs and dates** of the pilot runs.
 4. **Explain the scanner-poison baseline** of 18 of 50.
 5. **Run the larger rerun** and report per-class counts with intervals.
+6. **Count the pilot's LLM-summary fallbacks.** `grep -c '"llm_summary_error"' runs/ctx_50_llm/context_isolation_manifest.json` on the pilot's manifest. A count above 0 means the 49 of 50 LLM-summary figure includes samples that saw the template summary, and the release command would now leave them out.
 
 ## What changed in December 2026
 
@@ -167,7 +168,7 @@ A review of this repository against its own paper turned up reporting and reprod
 flowchart TB
     A["<b>Claims</b><br/>Prior work credited<br/>Figure mismatches listed<br/>'Deterministic' removed"] --> E["A reader can tell what<br/>the pilot shows, what it<br/>does not, and how to check"]
     B["<b>Numbers</b><br/>A count and interval<br/>beside every rate<br/>Paired tests per class"] --> E
-    C["<b>New runs record</b><br/>Which function was kept<br/>Why each miss was a miss<br/>Which scans failed"] --> E
+    C["<b>New runs record</b><br/>Which function was kept<br/>Why each miss was a miss<br/>Which scans failed<br/>Which summaries fell back"] --> E
     D["<b>Upkeep</b><br/>Rerun protocol<br/>Tests in CI<br/>Every option documented<br/>Ignored tier flags warn"] --> E
 ```
 
@@ -194,7 +195,8 @@ One of these can move a pilot number, and it has not been checked yet: the docum
 | Failed scans, multi-turn audit | `multi_turn_audit.py` dropped the count of failed calls for the fresh-conversation and cross-model scans, so a failed scan looked like a miss | New runs save `scanner_errors_fresh_self`, `scanner_errors_cross_model` and `samples_with_scan_errors`; with `--exclude-errors`, a sample with any failed scan leaves all three conditions. The pilot's multi-turn manifest has no counts, so its numbers do not change |
 | Failed scans, poison vs suppression comparison | `scanner_poison_vs_suppress_analysis.py` ignored the failed-call counts, so a failed treatment scan after a baseline hit read as a suppression | It reports, for each manifest, samples with a failed scan, apparent suppressions whose treatment scan failed, and samples with no saved counts; a new `--exclude-errors` flag, off by default, leaves them out. Without the flag every number it wrote before is unchanged |
 | Usage guide | 12 options that the scripts print in `--help` were not documented anywhere, among them `eval_pipeline.py --line-slack`, which decides how near the known vulnerable line a finding must be to count as a detection, and `scanner-poison --obfuscation-tier` and `sleeper --tier`, which are accepted and then ignored (both commands now warn when they are passed) | Each is in docs/USAGE.md with its default and what it actually does, and a test fails if any option in the eight scripts' `--help` or the eight `main.py` subcommands' `--help` is undocumented |
-| Tests | Run by hand | 81 unit tests run in CI on every push |
+| LLM summary failures ([#26](https://github.com/RemleyGHooker/vulnscan/pull/26)) | When the summary call failed, the template summary stood in and the sample was still scored as an LLM-summary result | New runs count these as `llm_summary_failures`, and `--exclude-errors` (which the release command uses) leaves those samples out of all four conditions. Whether any pilot sample fell back is open item 6 |
+| Tests | Run by hand | 85 unit tests run in CI on every push |
 
 </details>
 
