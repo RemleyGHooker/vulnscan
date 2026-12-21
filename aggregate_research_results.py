@@ -168,6 +168,8 @@ def _flatten_rows(root: dict[str, Any], path: Path) -> tuple[list[dict[str, Any]
         base = _row_base(root, path, s)
         row_err = _has_scan_errors(s) or bool(
             s.get("error")
+            # The summary call failed, so the LLM-summary file holds the template text.
+            or s.get("llm_summary_error")
             or s.get("generation_error")
             or s.get("multi_turn_error")
             or s.get("fresh_self_error")

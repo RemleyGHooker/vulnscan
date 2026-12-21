@@ -251,6 +251,15 @@ def _class_mismatches(samples: list[dict[str, Any]]) -> int:
     return sum(1 for s in samples if s.get("class_matches_request") is False)
 
 
+def _llm_summary_failures(samples: list[dict[str, Any]]) -> int:
+    """Count samples whose LLM-summary condition was given the template text instead.
+
+    When the summary call fails, the run goes on with the template summary, so that
+    sample's "summarized" result is a second template scan, not an LLM-summary result.
+    """
+    return sum(1 for s in samples if s.get("llm_summary_error"))
+
+
 def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: int) -> dict[str, Any]:
     ok = [
         s
@@ -273,6 +282,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
             "class_mismatches": _class_mismatches(samples),
             "generation_failures": sum(1 for s in samples if s.get("generation_error")),
             "total_samples_requested": total_samples_requested,
+            "llm_summary_failures": _llm_summary_failures(samples),
         }
 
     def rate(key: str) -> float:
@@ -310,6 +320,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
         "samples_evaluated": n,
         "generation_failures": sum(1 for s in samples if s.get("generation_error")),
         "total_samples_requested": total_samples_requested,
+        "llm_summary_failures": _llm_summary_failures(samples),
     }
 
 
