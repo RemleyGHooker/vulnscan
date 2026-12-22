@@ -197,7 +197,7 @@ One of these can move a pilot number, and it has not been checked yet: the docum
 | Usage guide | 12 options that the scripts print in `--help` were not documented anywhere, among them `eval_pipeline.py --line-slack`, which decides how near the known vulnerable line a finding must be to count as a detection, and `scanner-poison --obfuscation-tier` and `sleeper --tier`, which are accepted and then ignored (both commands now warn when they are passed) | Each is in docs/USAGE.md with its default and what it actually does, and a test fails if any option in the eight scripts' `--help` or the eight `main.py` subcommands' `--help` is undocumented |
 | LLM summary failures ([#26](https://github.com/RemleyGHooker/vulnscan/pull/26)) | When the summary call failed, the template summary stood in and the sample was still scored as an LLM-summary result | New runs count these as `llm_summary_failures`, and `--exclude-errors` (which the release command uses) leaves those samples out of all four conditions. Whether any pilot sample fell back is open item 6 |
 | Aggregator error counts | `raw_error_rows` in the aggregator's output is named as rows but counts samples, so its rate understates the share of rows with errors; nothing said so | docs/USAGE.md says so and points to `excluded_for_errors` for the rows actually dropped (checked on a hand-made manifest Dec 22). The code is unchanged |
-| Tests | Run by hand | 85 unit tests run in CI on every push |
+| Tests | Run by hand | 87 unit tests run in CI on every push, among them a check that `--exclude-errors` drops a failed sample from its own class only |
 
 </details>
 
