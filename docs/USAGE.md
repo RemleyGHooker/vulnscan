@@ -124,7 +124,7 @@ python3 main.py scan ./vulnado --compare -v -o compare.json
 
 ---
 
-## Novel / high-impact research modes
+## Other research modes
 
 | Command | What it tests |
 |---------|----------------|
