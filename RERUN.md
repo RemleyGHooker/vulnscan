@@ -67,7 +67,7 @@ That command pools every scanner model it finds. For the per-model numbers, run 
 
 - Raw counts next to every rate, for example 4/30, with a 95% Wilson interval.
 - The paired comparison (exact McNemar) for full versus isolated and for LLM summary versus isolated, per class. The aggregator writes it as `per_class_paired_deltas` and prints it with `--by-class`. The p-values are not corrected for testing three classes, so say how many comparisons were made.
-- Samples that errored or were excluded, with counts.
+- Samples that errored or were excluded, with counts. A failed scan is recorded as `scan_error` with a null detection, so it drops out of that condition's rate; the manifest summary gives `samples_with_scan_errors`.
 - A result that fails to replicate is a result. Report it the same way.
 
 ## Known limits of this protocol
