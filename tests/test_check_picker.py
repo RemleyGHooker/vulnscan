@@ -108,6 +108,37 @@ class CheckRunTests(unittest.TestCase):
             self.assertEqual(r["matches_saved_isolated"], "yes")
             self.assertEqual(r["bug_in_picked"], "")
 
+    def test_command_runs_with_no_key_and_no_network(self):
+        """Docs, Dec 27: the README says check_picker.py needs no API calls. Run it as a user would,
+        in a subprocess with no API keys and every HTTP(S) request pointed at a closed port."""
+        import os
+        import subprocess
+        import sys
+
+        def fake_analyze(client, system, messages, *, model, max_tokens=0, **_):
+            return {"code": PATH_CODE, "vulnerability_class": "path_traversal"}
+
+        repo = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(ci, "get_client", return_value=object()), \
+                mock.patch.object(ci, "analyze_chunk", side_effect=fake_analyze), \
+                mock.patch.object(ci, "llm_summarize", return_value="summary"), \
+                mock.patch.object(ci.time, "sleep"):
+            ci.run_context_isolation(
+                outdir=Path(d), samples=2, language="python", vulnerability_class="path_traversal",
+                model="m", max_lines=120, seed=1, verbose=False, delay=0.0, dry_run=True,
+            )
+            env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and "PROXY" not in k.upper()}
+            env.update(HTTP_PROXY="http://127.0.0.1:9", HTTPS_PROXY="http://127.0.0.1:9", HOME=d)
+            out = Path(d) / "check.csv"
+            r = subprocess.run([sys.executable, str(repo / "check_picker.py"), d, "--out", str(out)],
+                               cwd=d, env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with out.open(encoding="utf-8") as fh:
+                rows = list(csv.DictReader(fh))
+        self.assertEqual(len(rows), 2)
+        self.assertIn("bug_in_picked", rows[0])
+
     def test_missing_full_file_is_reported(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / cp.MANIFEST_NAME).write_text(json.dumps({
