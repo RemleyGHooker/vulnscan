@@ -9,6 +9,8 @@ Rerunning it on another machine draws the same figures but not byte-identical fi
 text is rasterized with whichever of Inter or DejaVu Sans is installed. Checked Dec 20
 with matplotlib 3.11.2: about 1.5 percent of pixels differed in each of the four PNGs, and
 the detection chart, compared side by side, had the same bars, intervals and labels.
+Checked again Dec 29: redrawn here, all four files were byte-identical to the committed
+ones, and tests/test_figure_rows.py checks ROWS against paper.tex Table 1.
 """
 from math import sqrt
 from pathlib import Path
