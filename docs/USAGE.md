@@ -261,14 +261,14 @@ Every experiment writes its own manifest. The aggregator reads any number of the
 ```mermaid
 flowchart LR
     M["--manifests<br/>one or more manifest JSON files"] --> R["one row per<br/>sample and condition"]
-    R --> E{"--exclude-errors?"}
+    R --> F["--filter-generator-model<br/>--filter-scanner-model"]
+    F --> E{"--exclude-errors?"}
     E -->|yes| E2["drop rows from samples<br/>with any saved error"]
     E -->|no| C
     E2 --> C{"--exclude-confounds?"}
     C -->|yes| C2["drop rows with<br/>confound_flags"]
-    C -->|no| F
-    C2 --> F["--filter-generator-model<br/>--filter-scanner-model"]
-    F --> O["--out JSON<br/>(and --export-csv)"]
+    C -->|no| O
+    C2 --> O["--out JSON<br/>(and --export-csv)"]
 ```
 
 | Flag | What it does |
@@ -280,7 +280,7 @@ flowchart LR
 | `--exclude-confounds` | Leave out rows with any `confound_flags`, for a sensitivity check. |
 | `--min-class-n N` | Per-class cells with fewer rows are marked `small_sample` (default 30). |
 | `--by-class` | Also print the per-class table (k/n, rate, 95% Wilson interval). The JSON has per-class paired comparisons either way, under `per_class_paired_deltas`: exact McNemar p-values, not corrected for testing several classes. |
-| `--filter-generator-model ID`, `--filter-scanner-model ID` | Keep only rows from that generator or scanner model. |
+| `--filter-generator-model ID`, `--filter-scanner-model ID` | Keep only rows from that generator or scanner model. Applied before `--exclude-errors` and `--exclude-confounds`, so the counts of rows those two drop cover the kept models only. |
 
 In the output JSON, `paper_ready_metrics.error_rates_and_exclusions.excluded_for_errors` counts the condition rows `--exclude-errors` removed (four per context-isolation sample). `raw_error_rows` there counts samples with an error, not rows, despite its name, so `raw_error_row_rate` (that count over all condition rows) understates the share of rows affected: one failed sample out of two gives 0.125, where half the rows were dropped. Read `excluded_for_errors` for the number of rows left out.
 
