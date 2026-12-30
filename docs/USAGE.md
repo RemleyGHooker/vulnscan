@@ -275,7 +275,7 @@ flowchart LR
 |------|--------------|
 | `--manifests A.json B.json ...` | Required. Manifests to read; samples are matched across conditions by manifest and `sample_id`, so several runs of one experiment can be pooled. |
 | `--out FILE` | Where to write the JSON (default `aggregate_research_results.json`). |
-| `--export-csv FILE` | Also write one CSV row per sample and condition. |
+| `--export-csv FILE` | Also write one CSV row per sample and condition. Its `confound_flags` column joins several flags with `;`. |
 | `--exclude-errors` | Leave out every row from a sample with a saved error: any `scanner_errors_*` count above 0, or an `error`, `generation_error`, `multi_turn_error`, `fresh_self_error`, `cross_model_error`, `full_file_error`, `isolated_error` or `summarized_error` field. The JSON reports how many rows this removed. |
 | `--exclude-confounds` | Leave out rows with any `confound_flags`, for a sensitivity check. |
 | `--min-class-n N` | Per-class cells with fewer rows are marked `small_sample` (default 30). |
