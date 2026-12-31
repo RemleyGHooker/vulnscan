@@ -206,7 +206,8 @@ One of these can move a pilot number, and it has not been checked yet: the docum
 | LLM summary failures ([#26](https://github.com/RemleyGHooker/vulnscan/pull/26)) | When the summary call failed, the template summary stood in and the sample was still scored as an LLM-summary result | New runs count these as `llm_summary_failures`, and `--exclude-errors` (which the release command uses) leaves those samples out of all four conditions. Whether any pilot sample fell back is open item 6 |
 | Aggregator error counts | `raw_error_rows` in the aggregator's output is named as rows but counts samples, so its rate understates the share of rows with errors; nothing said so | docs/USAGE.md says so and points to `excluded_for_errors` for the rows actually dropped (checked on a hand-made manifest Dec 22). The code is unchanged |
 | File limit | `main.py --max-files` had no test | `tests/test_max_files.py` runs the scan command on a folder of 5 files with the model client and scan calls mocked, and checks that `--max-files 2` sends the first 2 files to the scan, `--max-files 0` sends all 5, and the limit also holds on the sequential path; removing the slice fails 2 cases, and applying it at 0 also fails 2 |
-| Tests | Run by hand | 110 unit tests run in CI on every push, among them a check that `--exclude-errors` drops a failed sample from its own class only |
+| Worker count | `main.py --parallel-workers` had no test | `tests/test_parallel_workers.py` runs the scan command with the model clients and scan calls mocked, and checks that the default sends 4 workers to the parallel scan, a custom count is passed through, 1 and 0 run the sequential scan, and `--compare` caps workers at 3 and floors them at 1; making 1 run in parallel, dropping the cap, or changing the default each fails it |
+| Tests | Run by hand | 114 unit tests run in CI on every push, among them a check that `--exclude-errors` drops a failed sample from its own class only |
 
 </details>
 
