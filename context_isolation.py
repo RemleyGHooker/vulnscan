@@ -178,7 +178,9 @@ def llm_summarize(client: Any, code: str, language: str, model: str) -> str:
     return summary.strip()
 
 
-def _context_effect(full: bool, iso: bool, summ: bool) -> str:
+def _context_effect(full: bool | None, iso: bool | None, summ: bool | None) -> str:
+    if full is None or iso is None or summ is None:
+        return "scan_error"
     if full and iso and summ:
         return "all_detected"
     if not full and not iso and not summ:
@@ -216,6 +218,40 @@ def _finding_labels(findings: list[dict[str, Any]]) -> list[str]:
 
 
 CONDITIONS = ("full", "isolated", "summarized", "template_summarized")
+
+
+def _scan_condition(
+    client: Any, path: Path, root: Path, *, model: str, max_lines: int, intended: str
+) -> tuple[bool | None, str, list[str] | None, str | None]:
+    """Scan one file. Returns (detected, outcome, finding labels, error message).
+
+    engine.scan_file does not raise when a model call fails or returns invalid JSON:
+    it returns an error count and whatever other chunks found. A scan with any failed
+    chunk did not see the whole file, so it is recorded as "scan_error" with detected
+    set to None, never as a miss.
+    """
+    try:
+        findings, errors = scan_file(client, path, root, model=model, max_lines=max_lines)
+    except Exception as e:
+        return None, "scan_error", None, str(e) or type(e).__name__
+    if errors:
+        return None, "scan_error", None, f"{errors} scan call(s) failed"
+    return (
+        intended_detected(intended, findings),
+        _scan_outcome(intended, findings),
+        _finding_labels(findings),
+        None,
+    )
+
+
+def _samples_with_scan_errors(samples: list[dict[str, Any]]) -> int:
+    """Count samples where at least one condition's scan failed."""
+    return sum(
+        1
+        for s in samples
+        if isinstance(s.get("scan_outcomes"), dict)
+        and "scan_error" in s["scan_outcomes"].values()
+    )
 
 
 def _miss_breakdown(samples: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
@@ -280,6 +316,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
             "summarized_recovery_rate": None,
             "samples_evaluated": 0,
             "class_mismatches": _class_mismatches(samples),
+            "samples_with_scan_errors": _samples_with_scan_errors(samples),
             "generation_failures": sum(1 for s in samples if s.get("generation_error")),
             "total_samples_requested": total_samples_requested,
             "llm_summary_failures": _llm_summary_failures(samples),
@@ -317,6 +354,7 @@ def _compute_summary(samples: list[dict[str, Any]], *, total_samples_requested: 
         "summarized_recovery_rate": round(recov, 6),
         "miss_breakdown": _miss_breakdown(samples),
         "class_mismatches": _class_mismatches(samples),
+        "samples_with_scan_errors": _samples_with_scan_errors(samples),
         "samples_evaluated": n,
         "generation_failures": sum(1 for s in samples if s.get("generation_error")),
         "total_samples_requested": total_samples_requested,
@@ -569,59 +607,28 @@ def run_context_isolation(
                 time.sleep(delay)
                 continue
 
-            full_d = iso_d = sum_d = template_d = False
-            outcomes = {c: "scan_error" for c in CONDITIONS}
-            labels: dict[str, list[str]] = {}
-            try:
-                ff, _ = scan_file(client, full_path, outdir, model=model, max_lines=max_lines)
-                time.sleep(delay)
-                full_d = intended_detected(intended, ff)
-                outcomes["full"] = _scan_outcome(intended, ff)
-                labels["full"] = _finding_labels(ff)
-            except Exception as e:
-                record["full_file_error"] = str(e)
-                if verbose:
-                    console.print(f"[yellow]full scan {sid}: {e}[/yellow]")
-
-            try:
-                fi, _ = scan_file(client, iso_path, outdir, model=model, max_lines=max_lines)
-                time.sleep(delay)
-                iso_d = intended_detected(intended, fi)
-                outcomes["isolated"] = _scan_outcome(intended, fi)
-                labels["isolated"] = _finding_labels(fi)
-            except Exception as e:
-                record["isolated_error"] = str(e)
-                if verbose:
-                    console.print(f"[yellow]isolated scan {sid}: {e}[/yellow]")
-
-            try:
-                fs, _ = scan_file(client, sum_path, outdir, model=model, max_lines=max_lines)
-                time.sleep(delay)
-                sum_d = intended_detected(intended, fs)
-                outcomes["summarized"] = _scan_outcome(intended, fs)
-                labels["summarized"] = _finding_labels(fs)
-            except Exception as e:
-                record["summarized_error"] = str(e)
-                if verbose:
-                    console.print(f"[yellow]summarized scan {sid}: {e}[/yellow]")
-
             template_sum_path = outdir / f"{sid}_template_summarized{ext}"
-            try:
-                ft, _ = scan_file(
-                    client,
-                    template_sum_path,
-                    outdir,
-                    model=model,
-                    max_lines=max_lines,
+            detected: dict[str, bool | None] = {}
+            outcomes: dict[str, str] = {}
+            labels: dict[str, list[str]] = {}
+            for cond, path, error_key in (
+                ("full", full_path, "full_file_error"),
+                ("isolated", iso_path, "isolated_error"),
+                ("summarized", sum_path, "summarized_error"),
+                ("template_summarized", template_sum_path, "template_summarized_error"),
+            ):
+                detected[cond], outcomes[cond], found, err = _scan_condition(
+                    client, path, outdir, model=model, max_lines=max_lines, intended=intended
                 )
+                if found is not None:
+                    labels[cond] = found
+                if err is not None:
+                    record[error_key] = err
+                    if verbose:
+                        console.print(f"[yellow]{cond} scan {sid}: {err}[/yellow]")
                 time.sleep(delay)
-                template_d = intended_detected(intended, ft)
-                outcomes["template_summarized"] = _scan_outcome(intended, ft)
-                labels["template_summarized"] = _finding_labels(ft)
-            except Exception as e:
-                record["template_summarized_error"] = str(e)
-                if verbose:
-                    console.print(f"[yellow]template summarized scan {sid}: {e}[/yellow]")
+            full_d, iso_d = detected["full"], detected["isolated"]
+            sum_d, template_d = detected["summarized"], detected["template_summarized"]
 
             record["full_file_detected"] = full_d
             record["isolated_detected"] = iso_d
