@@ -20,7 +20,7 @@ When the scanner sees only an isolated window or a summary instead of the full f
 
 ## Commands
 
-One run per class and model. Each run writes its own manifest. Set `MODEL` to the scanner and `GENERATOR_MODEL` to a different model that writes the samples.
+One run per class and model. Each run writes its own manifest. Set `MODEL` to the scanner and `GENERATOR_MODEL` to a different model that writes the samples. To have a different model family write them, add `--generator-provider groq` and set `GENERATOR_MODEL` to a Groq model ID; this needs `GROQ_API_KEY` as well as `ANTHROPIC_API_KEY`, and the scans still go to `MODEL` on Anthropic.
 
 ```bash
 for CLS in buffer_overflow memory_leak sql_injection; do
@@ -28,6 +28,7 @@ for CLS in buffer_overflow memory_leak sql_injection; do
     --samples 30 \
     --vulnerability-class "$CLS" \
     --model "$MODEL" \
+    --generator-provider "${GENERATOR_PROVIDER:-anthropic}" \
     --generator-model "$GENERATOR_MODEL" \
     --outdir "runs/rerun_${MODEL}_${CLS}"
 done
@@ -72,7 +73,7 @@ That command pools every scanner model it finds. For the per-model numbers, run 
 
 ## Known limits of this protocol
 
-- **Same model writes and scans, unless you separate them.** By default `--model` both writes the vulnerable code and scans it, and a scanner may find its own model's bugs easier or harder. The commands above pass `--generator-model` so a different model writes the samples. Both model IDs are recorded in the manifest.
+- **Same model writes and scans, unless you separate them.** By default `--model` both writes the vulnerable code and scans it, and a scanner may find its own model's bugs easier or harder. The commands above pass `--generator-model` so a different model writes the samples, and `--generator-provider groq` lets that model come from another family. Both model IDs and the generator's provider are recorded in the manifest. Only the generator can be moved off Anthropic; the scanner cannot.
 - **Synthetic code.** The samples are generated, not taken from real projects. A follow-up on real CVE fixes (see `cvebench.py`) would address this.
 - **One language.** The reduced-context conditions are only implemented for Python.
 - **Three classes.** The other six classes stay at pilot scale and should be described that way.
