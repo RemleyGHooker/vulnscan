@@ -205,7 +205,8 @@ One of these can move a pilot number, and it has not been checked yet: the docum
 | Secrets candidates | `main.py --no-secrets-files` had no test | `tests/test_discovery.py` checks that by default small `.env` and `config.yaml` files are scanned after the code files, that the option leaves only code, and that oversized candidates and `node_modules` are never picked up; ignoring the option or the size cap each fails it |
 | LLM summary failures ([#26](https://github.com/RemleyGHooker/vulnscan/pull/26)) | When the summary call failed, the template summary stood in and the sample was still scored as an LLM-summary result | New runs count these as `llm_summary_failures`, and `--exclude-errors` (which the release command uses) leaves those samples out of all four conditions. Whether any pilot sample fell back is open item 6 |
 | Aggregator error counts | `raw_error_rows` in the aggregator's output is named as rows but counts samples, so its rate understates the share of rows with errors; nothing said so | docs/USAGE.md says so and points to `excluded_for_errors` for the rows actually dropped (checked on a hand-made manifest Dec 22). The code is unchanged |
-| Tests | Run by hand | 107 unit tests run in CI on every push, among them a check that `--exclude-errors` drops a failed sample from its own class only |
+| File limit | `main.py --max-files` had no test | `tests/test_max_files.py` runs the scan command on a folder of 5 files with the model client and scan calls mocked, and checks that `--max-files 2` sends the first 2 files to the scan, `--max-files 0` sends all 5, and the limit also holds on the sequential path; removing the slice fails 2 cases, and applying it at 0 also fails 2 |
+| Tests | Run by hand | 110 unit tests run in CI on every push, among them a check that `--exclude-errors` drops a failed sample from its own class only |
 
 </details>
 
