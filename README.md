@@ -212,6 +212,10 @@ One of these can move a pilot number, and it has not been checked yet: the docum
 | CVE bench file cap | `main.py cvebench --max-files-per-repo` had no test | `tests/test_cvebench_limit.py` runs the CVE bench on a manifest whose case points at a local folder of 5 files, with the model client and scan mocked: a cap of 2 scans 2 files, 0 and the default of 40 scan all 5, the option given on the command line reaches the bench and the report file records the count, and a case whose folder is missing is logged as an error and never scanned. Dropping the cap, ignoring the option, or scanning a missing folder each fails it |
 | Tests | Run by hand | 124 unit tests run in CI on every push, among them a check that `--exclude-errors` drops a failed sample from its own class only |
 
+![The scan command's path: discover files, the --diff filter, the --max-files slice, then either the Claude scan with --parallel-workers or the Claude and Groq comparison, then the report. Each step names the test file that covers it.](docs/img/cli_option_tests.png)
+
+*Which test covers each step of `vulnscan scan` (source: `docs/img/cli_option_tests.mmd`).*
+
 </details>
 
 ## Prior work and what is new here

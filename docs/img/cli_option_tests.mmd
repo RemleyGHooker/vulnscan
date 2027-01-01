@@ -1,0 +1,11 @@
+flowchart TD
+    A["vulnscan scan TARGET<br/>parse options"] --> B["discover source files<br/>--no-secrets-files<br/><i>test_discovery.py</i>"]
+    B --> C{"--diff?"}
+    C -- yes --> D["keep files in last commit<br/><i>test_diff_option.py</i>"]
+    C -- no --> E
+    D --> E["keep first N files<br/>--max-files<br/><i>test_max_files.py</i>"]
+    E --> F{"--compare?"}
+    F -- no --> G["Claude scan<br/>--parallel-workers<br/><i>test_parallel_workers.py</i>"]
+    F -- yes --> H["Claude and Groq side by side<br/>--groq-model, workers capped at 3<br/><i>test_compare_option.py</i>"]
+    G --> I["filter by severity, write JSON<br/>--severity-filter<br/><i>test_severity_filter.py</i>"]
+    H --> J["write compare JSON to -o<br/><i>test_compare_option.py</i>"]
